@@ -1,0 +1,64 @@
+{
+  "plugins": [
+    "./tools/mutation/node_modules/@stryker-mutator/tap-runner/dist/src/index.js"
+  ],
+  "testRunner": "tap",
+  "tap": {
+    "testFiles": [
+      "test/parse.test.js",
+      "test/parse-messages.test.js",
+      "test/journal-lines.test.js",
+      "test/rule-state.test.js",
+      "test/rules.test.js",
+      "test/detectors.test.js",
+      "test/known-networks.test.js",
+      "test/live-incidents.test.js",
+      "test/addresses.test.js",
+      "test/lab-fixture.test.js",
+      "test/attack.test.js",
+      "test/config.test.js",
+      "test/hostile-input.test.js",
+      "test/parse-properties.test.js",
+      "test/engine-equivalence.test.js",
+      "test/engine.test.js",
+      "test/preauth.test.js"
+    ],
+    "nodeArgs": [
+      "--test-reporter=tap",
+      "-r",
+      "{{hookFile}}",
+      "{{testFile}}"
+    ]
+  },
+  "mutate": [
+    "src/core/**/*.js"
+  ],
+  "coverageAnalysis": "perTest",
+  "thresholds": { "high": 90, "low": 80, "break": 80 },
+  "ignorePatterns": [
+    "/reports",
+    "/lab",
+    "/coverage",
+    "/tools",
+    "/.github"
+  ],
+  "tempDirName": ".stryker-tmp",
+  "reporters": [
+    "clear-text",
+    "json",
+    "html"
+  ],
+  "clearTextReporter": {
+    "logTests": false,
+    "reportTests": false,
+    "reportMutants": false
+  },
+  "jsonReporter": {
+    "fileName": "reports/mutation/mutation.json"
+  },
+  "htmlReporter": {
+    "fileName": "reports/mutation/index.html"
+  },
+  "concurrency": 4,
+  "cleanTempDir": "always"
+}

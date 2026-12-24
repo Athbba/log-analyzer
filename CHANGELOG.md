@@ -26,6 +26,9 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
 - The evaluation measures alerts (medium severity or higher, all rules), and
   break-ins after guessing.
 - `bruteForce.typoAttempts` setting.
+- Quality checks in CI: Semgrep rules for this project's hazards, CodeQL, property
+  tests for the parser, mutation tests of the core, and a benchmark held to the
+  README's numbers ([ADR-0025](docs/adr/0025-quality-checks.md)).
 
 ### Changed
 
@@ -41,6 +44,12 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
 
 ### Fixed
 
+- On a quiet server, a login long after a password spray or a distributed attack,
+  even a day later, still turned it into a break-in. The time limit now applies
+  whether or not other lines were logged in between.
+- `trustedNetworks` refuses addresses that aren't valid: an IPv4 part in the
+  middle of an IPv6 address, and numbers with a leading zero (`010.0.0.0/8`),
+  which some systems read as octal. If your config has one, it is now an error.
 - `--follow --db` writes to the database whenever it has caught up with the log.
   It used to wait for 5,000 lines or a clean stop, so the dashboard lagged, and
   a crash lost lines that the state file counted as read.

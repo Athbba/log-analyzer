@@ -75,11 +75,13 @@ flowchart LR
   DB --> DA["dashboard"]
 ```
 
-The parser and the rules are pure functions: no files, network or clock. Everything else sits around them. Lines are processed one at a time, so a million-line log runs in about 9 seconds with a flat ~45 MB of memory.
+The parser and the rules are pure functions: no files, network or clock. Everything else sits around them. Lines are processed one at a time, so memory stays flat however long the log is. CI runs a million hostile lines through it on every pull request and fails if it doesn't manage at least 50,000 lines a second and at most 60 MB of memory in use.
 
 ## How it is tested
 
-- **137 automated tests**, run on every pull request.
+- **More than 300 automated tests**, run on every pull request. Property tests check that no username an attacker picks can disguise an attempt.
+- **Security scans:** CodeQL, plus [Semgrep rules](tools/semgrep/rules.yml) for this project's own hazards.
+- **Tests of the tests:** mutation testing breaks the detection code in about 3,200 small ways, and the tests notice 89% of them. A run below 80% fails.
 - **Real OpenSSH logs:** CI runs a Docker lab that attacks a real SSH server and checks the analyzer catches every attack.
 - **Measured accuracy:** precision and recall for each rule, and how many alerts are false, on 40 labelled synthetic logs, published in [docs/evaluation.md](docs/evaluation.md).
 

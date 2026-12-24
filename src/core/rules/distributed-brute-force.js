@@ -54,6 +54,8 @@ export function createDistributedBruteForce(ctx) {
   });
   /** @type {WeakMap<DistributedBruteForceFinding, Map<string, number>>} */
   const tallies = new WeakMap();
+  // A finished attack is kept a while longer, for a late login.
+  const loginMs = ctx.options.lookbackMs + windowMs;
   let nextSweep = -Infinity;
 
   /** @returns {AccountState} */
@@ -88,7 +90,7 @@ export function createDistributedBruteForce(ctx) {
       if (event.type === 'success') {
         const finding = accounts.get(event.user)?.finding;
         const attackers = finding && tallies.get(finding);
-        if (finding && attackers?.has(source) && !finding.loggedIn) {
+        if (finding && attackers?.has(source) && !finding.loggedIn && event.time - finding.until <= loginMs) {
           finding.loggedIn = { time: event.time, ip: event.ip, method: event.method };
           finding.severity = 'high';
           ctx.update(finding);
@@ -143,8 +145,7 @@ export function createDistributedBruteForce(ctx) {
       nextSweep = time + windowMs;
       accounts.sweep((state) => {
         state.failures.dropBefore(time - windowMs, (f) => forget(state, f));
-        // A finished attack is kept a while longer, for a late login.
-        if (state.finding && time - state.finding.until > ctx.options.lookbackMs + windowMs) state.finding = null;
+        if (state.finding && time - state.finding.until > loginMs) state.finding = null;
         return state.failures.length === 0 && state.finding === null;
       });
     },

@@ -83,10 +83,10 @@ for one final visual check only; `AGENTS.md` stays out of commits.
 
 ## M7: Advanced quality (`feat/m7-quality`)
 
-- [ ] Semgrep with custom rules; CodeQL. *Check: CI jobs green; a planted `eval` is flagged.*
-- [ ] fast-check property tests for the parser. *Check: invariants hold for 10k+ cases.*
-- [ ] Stryker mutation testing with a break threshold. *Check: score recorded in docs.*
-- [ ] Benchmark (speed + memory) in CI. *Check: numbers in README match the CI output.*
+- [x] Semgrep with custom rules; CodeQL. *Check: CI jobs green; a planted `eval` is flagged.*
+- [x] fast-check property tests for the parser. *Check: invariants hold for 10k+ cases.*
+- [x] Stryker mutation testing with a break threshold. *Check: score recorded in docs.*
+- [x] Benchmark (speed + memory) in CI. *Check: numbers in README match the CI output.*
 
 ## Dashboard follow-up (`feat/dashboard-redesign`)
 
