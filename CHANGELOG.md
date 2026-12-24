@@ -13,6 +13,12 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
 - Gzipped logs (`auth.log.2.gz`) are now read, from a file or stdin. Before,
   every line was skipped as unrecognized and the report ended with "No
   suspicious activity found."
+- Input with content but no recognized line (another format, xz or zstd data, a
+  zero-filled log) is now an error with exit status 2, not a clean report with
+  exit status 0. A failed run no longer stays in the `--db` file, where it
+  looked like a clean one.
+- A clean report on a log with skipped lines now says it covers only the lines
+  that could be read.
 
 ## [1.0.1] - 2026-10-17
 

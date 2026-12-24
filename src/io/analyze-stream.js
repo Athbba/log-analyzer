@@ -33,8 +33,10 @@ export async function analyzeStream(stream, { options = {}, year, now = Date.now
   const parser = createParser({ year, now });
   const engine = createEngine(options);
   let lineNo = 0;
+  let nonEmpty = 0;
   for await (const line of lines) {
     const { event, info } = parser.read(line, ++lineNo);
+    if (line !== '') nonEmpty++;
     if (info) engine.line(info);
     if (event) engine.push(event);
     tap?.({ text: line, lineNo, event, info });
@@ -42,5 +44,9 @@ export async function analyzeStream(stream, { options = {}, year, now = Date.now
   /** @type {RunHealth} */
   const health = { oversizedLines: splitter.oversized, maxLineLength, evicted: { ...engine.health.evicted } };
   const incidents = toIncidents(engine.findings(), { ipv6Prefix: engine.options.ipv6Prefix });
-  return { stats: parser.stats, incidents, health, options: engine.options };
+  // Nothing to read is fine (a log right after rotation). Input with content
+  // but no line with a timestamp wasn't analyzed at all, and "no incidents"
+  // would say something about it that nobody checked.
+  const unreadable = parser.stats.first === null && nonEmpty + splitter.oversized > 0;
+  return { stats: parser.stats, incidents, health, options: engine.options, unreadable };
 }

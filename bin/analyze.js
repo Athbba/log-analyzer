@@ -216,16 +216,28 @@ async function follow(path, alerts) {
  */
 async function analyzeOnce(path, alerts) {
   let analysis;
-  const stored = beginStoredRun('file', path === '-' ? 'stdin' : path);
+  const name = path === '-' ? 'stdin' : path;
+  const stored = beginStoredRun('file', name);
+  /** @param {string} message @returns {never} */
+  const abandon = (message) => {
+    if (store && stored) {
+      store.discardRun(stored.run);
+      store.close();
+    }
+    return fail(message);
+  };
   try {
     analysis = await analyzeStream(await openInput(path), { options, year, tap: stored?.tap });
   } catch (err) {
-    fail(`can't read ${path}: ${errorMessage(err)}`);
+    return abandon(`can't read ${path}: ${errorMessage(err)}`);
+  }
+  if (analysis.unreadable) {
+    abandon(`can't analyze ${name}: no line is in a recognized syslog format (is it an auth.log, plain or gzipped?)`);
   }
   const { stats, incidents, health } = analysis;
   if (store && stored) store.saveIncidents(stored.run, incidents);
   finishStoredRun(stored, { stats, health });
-  const result = { source: path === '-' ? 'stdin' : path, stats, options: analysis.options, incidents, health };
+  const result = { source: name, stats, options: analysis.options, incidents, health };
   process.stdout.write(values.json
     ? formatJson(result)
     : formatText(result, { color: useColor() }));
