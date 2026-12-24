@@ -1,4 +1,4 @@
-# ADR-0019: Live incident ids stay unique when a source is forgotten
+# ADR-0020: Live incident ids stay unique when a source is forgotten
 
 - Status: accepted
 - Date: 2026-12-24

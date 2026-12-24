@@ -22,7 +22,7 @@ import { sourceOf } from './net.js';
  * @typedef {object} LiveIncident
  * @property {string} id  Stable for the incident's life and never reused in a run,
  *   e.g. "ip 198.51.100.7 #1". The number goes up for each incident of a source,
- *   but can skip ahead once sources have been forgotten (docs/adr/0019).
+ *   but can skip ahead once sources have been forgotten (docs/adr/0020).
  * @property {string} key  What it groups by, e.g. "ip 198.51.100.7".
  * @property {string | null} ip
  * @property {string | null} subject
