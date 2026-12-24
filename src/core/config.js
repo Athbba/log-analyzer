@@ -166,6 +166,11 @@ const SPEC = {
     remember: [duration, 'newSource.rememberMs'],
     sharedNetworkUsers: [int(0), 'newSource.sharedNetworkUsers'],
   },
+  newKey: {
+    enabled: [bool, 'newKey.enabled'],
+    learning: [duration, 'newKey.learningMs'],
+    remember: [duration, 'newKey.rememberMs'],
+  },
   logTampering: {
     enabled: [bool, 'tampering.enabled'],
     maxGap: [duration, 'tampering.maxGapMs'],
@@ -278,6 +283,7 @@ export function toConfig(o, shell = SHELL_DEFAULTS) {
       prefixV4: o.newSource.prefixV4, prefixV6: o.newSource.prefixV6, remember: formatDuration(o.newSource.rememberMs),
       sharedNetworkUsers: o.newSource.sharedNetworkUsers,
     },
+    newKey: { enabled: o.newKey.enabled, learning: formatDuration(o.newKey.learningMs), remember: formatDuration(o.newKey.rememberMs) },
     logTampering: {
       enabled: o.tampering.enabled, maxGap: formatDuration(o.tampering.maxGapMs),
       maxBackwards: formatDuration(o.tampering.maxBackwardsMs), allowDstJumps: o.tampering.allowDstJumps,

@@ -20,6 +20,7 @@ out from the finding itself ([ADR-0017](adr/0017-attack-labels.md)).
 | [Distributed brute force](#distributed-brute-force) | one account guessed from many sources | medium (low from the account's own networks); high on a login from one of them |
 | [Possible breach](#possible-breach) | a login from a source that just failed | low; high after 5+ failures or a brute force |
 | [New source](#new-source) | a login from a network the user never used | low for keys and between internal networks, medium for passwords |
+| [New key](#new-key) | a login with an SSH key the user never used | low; medium from a network that is new too; high after a break-in to the account |
 | [Unusual hour](#unusual-hour) | a login in the night window | low |
 | [Account change](#account-change) | a new user, or a user given admin rights | low, medium, or high if made from a breached session |
 | [Log tampering](#log-tampering) | lines removed from or spliced into the log, truncation | low (gaps, NULs), medium (time going back), high (truncation) |
@@ -31,6 +32,7 @@ out from the finding itself ([ADR-0017](adr/0017-attack-labels.md)).
 | `distributed-brute-force` | T1110.001 |
 | `possible-breach` | T1110.001, T1078.003 |
 | `new-source` | T1078.003, T1021.004 |
+| `new-key` | T1098.004, T1078.003 |
 | `unusual-hour` | T1078.003 |
 | `account-change` | T1136.001 for a new account, T1098.007 for admin rights (both when a new account gets them) |
 | `log-tampering` | T1685.006 |
@@ -42,7 +44,8 @@ address for every guess. Incidents group findings by the same source.
 
 **Trusted networks.** `trustedNetworks` lists CIDRs (for example
 `["10.0.0.0/8"]`) that the spray, distributed and new-source rules never
-report. Brute force and possible breach still apply to them: an internal
+report. The new-key rule still reports a new key from them, at low severity.
+Brute force and possible breach still apply to them: an internal
 machine hammering passwords is worth knowing about.
 
 ## Brute force
@@ -212,6 +215,45 @@ the rule is low or medium and never high on its own; it adds weight to an
 incident rather than being one.
 
 **ATT&CK:** [T1078.003 Valid Accounts: Local Accounts](https://attack.mitre.org/techniques/T1078/003/), an account used from somewhere it never was, and [T1021.004 Remote Services: SSH](https://attack.mitre.org/techniques/T1021/004/), the way in.
+
+## New key
+
+**Looks for** a successful login with an SSH key the user has never logged in
+with. An attacker who got in once often adds their own key to
+`~/.ssh/authorized_keys`, which keeps working after the password is changed;
+the first login with it is where that shows in the log
+([ADR-0026](adr/0026-new-ssh-keys.md)).
+
+**Reads** the key type and fingerprint at the end of sshd's `Accepted publickey
+for <name> from <ip> port <n> ssh2: ED25519 SHA256:…` (or the MD5 form of older
+servers).
+
+**Baseline:** the first `learning` (24 hours) of the log only build it. Someone
+who has only used a password until now is reported at their first key. An
+account's very first login is not, unless another account already uses that key:
+the finding lists those accounts. Keys are forgotten after `remember` (90 days)
+without a login.
+
+**Severity:** low, because people get new keys too. Medium when the network is
+also new for the user, by the same test as [New source](#new-source) (shared,
+trusted, and other internal networks don't count). High when the account was
+broken into in the last `limits.memory` (7 days): a high-severity possible
+breach, or a brute force, spray or distributed attack that ended in a login.
+
+**Tuning:** `newKey.learning`, `.remember`, `.enabled`, and `trustedNetworks`.
+
+**False positives:** a new laptop, a key rotation, or a second device first used
+after the learning period, at low; the same while travelling, at medium. After a
+real break-in, the user's own replacement key is reported at high too: check
+that the fingerprint is theirs.
+
+**Misses:** a stolen copy of a key the user already has (its fingerprint is the
+same; New source may see it), a planted key on an account that never logged in
+before, and servers that don't log fingerprints (OpenSSH before 6.3).
+Certificates are left out, because they are often issued anew for every login.
+A break-in only recognized as one after the key was used doesn't raise it.
+
+**ATT&CK:** [T1098.004 Account Manipulation: SSH Authorized Keys](https://attack.mitre.org/techniques/T1098/004/), how the key got there, and [T1078.003 Valid Accounts: Local Accounts](https://attack.mitre.org/techniques/T1078/003/), its use.
 
 ## Unusual hour
 

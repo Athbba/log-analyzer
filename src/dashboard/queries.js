@@ -10,7 +10,7 @@ import { evidence, evidenceCount } from '../io/store.js';
 export const SEVERITIES = ['high', 'medium', 'low'];
 export const RULES = [
   'brute-force', 'password-spray', 'distributed-brute-force', 'possible-breach',
-  'new-source', 'unusual-hour', 'account-change', 'log-tampering',
+  'new-source', 'new-key', 'unusual-hour', 'account-change', 'log-tampering',
 ];
 
 /**

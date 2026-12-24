@@ -13,7 +13,7 @@ import { sourceOf } from './net.js';
 
 export const RULE_ORDER = [
   'brute-force', 'password-spray', 'distributed-brute-force', 'possible-breach',
-  'new-source', 'unusual-hour', 'account-change', 'log-tampering',
+  'new-source', 'new-key', 'unusual-hour', 'account-change', 'log-tampering',
 ];
 
 /** @param {Severity} severity */

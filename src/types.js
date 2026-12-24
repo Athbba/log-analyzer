@@ -112,6 +112,14 @@
  */
 
 /**
+ * A login with an SSH key the user hasn't used before.
+ * @typedef {object} NewKeyOptions
+ * @property {boolean} enabled
+ * @property {number} learningMs  From the first line, logins only build the baseline.
+ * @property {number} rememberMs  How long a key stays known without logins.
+ */
+
+/**
  * Log tampering: gaps, time going backwards, truncation, NUL bytes.
  * @typedef {object} TamperingOptions
  * @property {boolean} enabled
@@ -132,6 +140,7 @@
  * @property {SprayOptions} spray
  * @property {DistributedOptions} distributed
  * @property {NewSourceOptions} newSource
+ * @property {NewKeyOptions} newKey
  * @property {TamperingOptions} tampering
  */
 
@@ -139,9 +148,9 @@
 
 /**
  * What callers may pass: any subset, nested settings included.
- * @typedef {Partial<Options> & Partial<Omit<ExtendedOptions, 'spray' | 'distributed' | 'newSource' | 'tampering'>> & {
+ * @typedef {Partial<Options> & Partial<Omit<ExtendedOptions, 'spray' | 'distributed' | 'newSource' | 'newKey' | 'tampering'>> & {
  *   limits?: Partial<Limits>, spray?: Partial<SprayOptions>, distributed?: Partial<DistributedOptions>,
- *   newSource?: Partial<NewSourceOptions>, tampering?: Partial<TamperingOptions>,
+ *   newSource?: Partial<NewSourceOptions>, newKey?: Partial<NewKeyOptions>, tampering?: Partial<TamperingOptions>,
  * }} AnalyzerOptions
  */
 
@@ -240,6 +249,21 @@
  */
 
 /**
+ * @typedef {object} NewKeyFinding
+ * @property {'new-key'} rule
+ * @property {Severity} severity
+ * @property {string} ip
+ * @property {number} time
+ * @property {string} user
+ * @property {string} method
+ * @property {string} key  Type and fingerprint, e.g. "ED25519 SHA256:…".
+ * @property {number} knownKeys  How many keys this user had logged in with before.
+ * @property {string[]} otherUsers  Accounts that log in with the same key, up to ten.
+ * @property {boolean} newNetwork  Whether the network is new for the user too.
+ * @property {{ time: number, ip: string } | null} afterBreach  The last break-in to the account before this login.
+ */
+
+/**
  * @typedef {object} LogTamperingFinding
  * @property {'log-tampering'} rule
  * @property {Severity} severity
@@ -252,7 +276,7 @@
  */
 
 /** @typedef {BruteForceFinding | PossibleBreachFinding | UnusualHourFinding | AccountChangeFinding
- *   | PasswordSprayFinding | DistributedBruteForceFinding | NewSourceFinding | LogTamperingFinding} Finding */
+ *   | PasswordSprayFinding | DistributedBruteForceFinding | NewSourceFinding | NewKeyFinding | LogTamperingFinding} Finding */
 
 /**
  * Metadata for every recognized line, for rules that look at the log itself

@@ -42,6 +42,11 @@
     "remember": "90d",
     "sharedNetworkUsers": 2
   },
+  "newKey": {
+    "enabled": true,
+    "learning": "1d",
+    "remember": "90d"
+  },
   "logTampering": {
     "enabled": true,
     "maxGap": "2h",

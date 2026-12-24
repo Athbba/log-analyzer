@@ -182,7 +182,7 @@ test('known networks can be saved and restored, unless they are damaged or were 
   first.push(ok('10.0.0.5', 'alice', 0));
   first.push(ok('192.0.2.9', 'bob', 1));
   const saved = JSON.parse(JSON.stringify(first.save()));
-  assert.deepEqual(Object.keys(saved), ['new-source']);
+  assert.deepEqual(Object.keys(saved), ['new-key', 'new-source']);
   assert.equal(saved['new-source'].start, T0);
 
   const alerts = (/** @type {any} */ state, options = {}) => {

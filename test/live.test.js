@@ -192,9 +192,9 @@ test('soak: a long hostile stream keeps live state bounded', async (t) => {
   const result = await live.stop();
   assert.equal(result.lines, 100_000);
   assert.equal(result.stats.unrecognized, 0, 'every line reaches the engine');
-  // The cap is per map; these two rules add up several maps, the others have one.
+  // The cap is per map; these rules add up several maps, the others have one.
   /** @type {Record<string, number>} */
-  const maps = { 'account-change': 3, 'new-source': 2 };
+  const maps = { 'account-change': 3, 'new-source': 2, 'new-key': 3 };
   for (const [rule, { keys }] of Object.entries(sizes)) {
     assert.ok(keys <= (maps[rule] ?? 1) * maxKeys, `${rule} holds ${keys} keys`);
   }
