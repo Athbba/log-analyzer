@@ -44,6 +44,23 @@ export function createNewSource(ctx) {
   let start = -Infinity;
   let nextSweep = -Infinity;
 
+  /**
+   * After a restart the log is read again from before the state was saved, so
+   * a login may be older than the last one known.
+   * @param {string} user
+   * @param {string} network
+   * @param {number} time
+   */
+  function learn(user, network, time) {
+    const others = networks.touch(network, () => new Map());
+    if (others.has(user) || others.size < sharedNetworkUsers + 1) others.set(user, Math.max(time, others.get(user) ?? time));
+    const known = users.touch(user, () => new Map());
+    const last = Math.max(time, known.get(network) ?? time);
+    known.delete(network);
+    known.set(network, last);
+    if (known.size > MAX_NETWORKS_PER_USER) known.delete(/** @type {string} */ (known.keys().next().value));
+  }
+
   return {
     name: 'new-source',
 
@@ -52,14 +69,11 @@ export function createNewSource(ctx) {
       if (!newSource.enabled || event.type !== 'success') return;
       const network = prefixOf(event.ip, prefixV4, prefixV6);
       const isFirstLogin = !users.has(event.user);
-      const others = networks.touch(network, () => new Map());
+      const others = networks.get(network) ?? new Map();
       const shared = sharedNetworkUsers > 0 && [...others.keys()].filter((u) => u !== event.user).length >= sharedNetworkUsers;
-      if (others.has(event.user) || others.size < sharedNetworkUsers + 1) others.set(event.user, event.time);
       const known = users.touch(event.user, () => new Map());
       const seenBefore = known.has(network);
-      known.delete(network);
-      known.set(network, event.time);
-      if (known.size > MAX_NETWORKS_PER_USER) known.delete(/** @type {string} */ (known.keys().next().value));
+      learn(event.user, network, event.time);
 
       // Trusted networks build the baseline but are never reported.
       if (seenBefore || isFirstLogin || shared || trusted(event.ip) || event.time < start + learningMs) return;
@@ -85,6 +99,20 @@ export function createNewSource(ctx) {
       };
       users.sweep(forget);
       networks.sweep(forget);
+    },
+
+    save() {
+      const logins = [...users.entries()].flatMap(([user, known]) => [...known].map(([network, time]) => [user, network, time]));
+      return { start: start === -Infinity ? null : start, prefixV4, prefixV6, logins };
+    },
+
+    restore(saved) {
+      const isValid = Array.isArray(saved?.logins) && saved.logins.every((/** @type {any} */ l) =>
+        Array.isArray(l) && typeof l[0] === 'string' && typeof l[1] === 'string' && Number.isFinite(l[2]));
+      if (!isValid || saved.prefixV4 !== prefixV4 || saved.prefixV6 !== prefixV6) return false;
+      if (Number.isFinite(saved.start)) start = saved.start;
+      for (const [user, network, time] of saved.logins) learn(user, network, time);
+      return true;
     },
 
     size() {

@@ -136,6 +136,10 @@ export class BoundedMap {
   values() {
     return this.#map.values();
   }
+
+  entries() {
+    return this.#map.entries();
+  }
 }
 
 /**
