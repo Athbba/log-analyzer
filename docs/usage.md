@@ -12,6 +12,7 @@ node bin/analyze.js samples/auth.log            # terminal report
 node bin/analyze.js samples/auth.log --json     # machine-readable output
 sudo cat /var/log/auth.log | node bin/analyze.js -   # read from stdin
 sudo node bin/analyze.js /var/log/auth.log.2.gz      # rotated logs, gzipped or not
+sudo node bin/analyze.js /var/log/auth.log*          # all rotated files, as one log
 sudo node bin/analyze.js --follow /var/log/auth.log  # watch live, report incidents as they happen
 sudo node bin/analyze.js --journal --follow          # the same without an auth.log (Debian 12 and later)
 npm test                                        # run the tests
@@ -39,6 +40,10 @@ Options:
 ```
 
 The exit status is 0 if nothing high-severity was found, 1 if something was, and 2 for bad arguments, a bad config file, or a log that can't be read, so the tool can gate a cron job or CI step. A log with content but no line in a recognized format counts as unreadable; an empty one doesn't, since logrotate leaves those behind.
+
+### Several files
+
+Give all the files logrotate made, in any order, and they are read as one log: attacks that cross a rotation are found, and the report lists the line each file starts at. They are put in order by their first line. Every file must be readable: one that isn't, or two with the same first line (`auth.log.1` next to `auth.log.1.gz`), is an error (exit 2) rather than a report on part of the logs. Classic syslog lines have no year, so files whose modification time was lost and that cross a New Year may need copying with `cp -p`.
 
 ### Servers without an auth.log
 

@@ -17,6 +17,8 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
 - `--journal`: read or follow the systemd journal, for servers without an
   `auth.log`. Login lines forged by local users are ignored there
   ([ADR-0023](docs/adr/0023-reading-the-systemd-journal.md)).
+- Several files in one run, such as `/var/log/auth.log*`: put in order of time
+  and read as one log.
 - `--follow` says so when the log doesn't exist yet.
 - `deploy/log-analyzer.service`: a systemd unit for live mode.
 - The evaluation measures alerts (medium severity or higher, all rules), and
