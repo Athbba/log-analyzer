@@ -168,6 +168,7 @@ The synthetic sample only contains formats the generator knows about, so the ana
 - `test/config.test.js`: the config file round trip, rejection of typos and wrong types, flags overriding the file, and the IP and network helpers.
 - `test/follow.test.js`: the follower on real files: partial lines, rotation by rename, copytruncate, truncation, a file that disappears.
 - `test/live-incidents.test.js`, `test/live.test.js`: incident events (one opened, one escalated), shutdown, truncation as tampering, the CLI with `--follow --json` and SIGTERM, `--discord` with the URL from `.env`, and a 100,000-line soak run with state bounded.
+- `test/resume.test.js`: restarting with `--state`: missed lines, attacks that span the restart, rotated, copied, gzipped and truncated logs, and SIGTERM and SIGKILL through the CLI.
 - `test/discord.test.js`: the Discord sink against a local mock webhook: dedup, hostile content kept inert, 429 with `retry_after`, 5xx retries, 4xx not retried, a slow server not blocking the caller, the rate limit, a full queue, and a hanging server at shutdown.
 - `test/store.test.js`, `test/sql-rules.test.js`: what `--db` stores, drill-down from a finding to its raw lines, hostile strings stored as data, the schema version, read-only access, live mode storage, and the SQL rules matching the JavaScript ones.
 - `test/dashboard.test.js`: hostile usernames rendered inert on every page, security headers on every response, methods, Host and cross-site refusal, result caps, and loopback-only binding.
@@ -231,6 +232,7 @@ src/core/                       the pure core: parser, year inference, engine, r
 src/core/rules/                 one file per detection (eight rules)
 src/io/                         reading lines from files and stdin; the streaming analysis
 src/io/follow.js, src/io/live.js  following a log through rotation; live mode
+src/io/state.js, rotated.js     carrying on after a restart: the state file, finding the position again
 src/io/sinks/                   live outputs: terminal, JSON lines, Discord
 src/io/store.js, sql-rules.js   SQLite storage, drill-down, and two rules in SQL
 bin/dashboard.js, src/dashboard/  local read-only dashboard: server, queries, HTML views

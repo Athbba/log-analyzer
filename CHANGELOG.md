@@ -8,6 +8,14 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
 
 ## [Unreleased]
 
+### Added
+
+- `--state <file>`: live mode survives a restart. It analyzes what was logged
+  while it was down, through rotation, continues attacks in progress without
+  reporting them twice, and keeps the networks it learned
+  ([ADR-0020](docs/adr/0020-surviving-a-restart.md)).
+- `deploy/log-analyzer.service`: a systemd unit for live mode.
+
 ### Fixed
 
 - Attacks on servers that only accept SSH keys are detected. sshd logs no
