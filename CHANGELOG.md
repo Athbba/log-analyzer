@@ -26,6 +26,9 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
 - The evaluation measures alerts (medium severity or higher, all rules), and
   break-ins after guessing.
 - `bruteForce.typoAttempts` setting.
+- Quality checks in CI: Semgrep rules for this project's hazards, CodeQL, property
+  tests for the parser, mutation tests of the core, and a benchmark held to the
+  README's numbers ([ADR-0025](docs/adr/0025-quality-checks.md)).
 
 ### Changed
 
