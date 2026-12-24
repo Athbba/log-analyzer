@@ -122,6 +122,9 @@ export function createPasswordSpray(ctx) {
         finding.attempts += event.count;
         if (state.sprayed.has(event.user) || state.sprayed.size < limits.maxUsersPerFinding) {
           state.sprayed.set(event.user, (state.sprayed.get(event.user) ?? 0) + event.count);
+        } else {
+          // Not caught by the check above: that one covers the last window, this the whole attack.
+          ctx.health.drop('password-spray: accounts per attack');
         }
         finding.userCount = Math.max(finding.userCount, state.light);
         ctx.update(finding);
