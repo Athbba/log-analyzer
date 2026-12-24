@@ -220,6 +220,8 @@ export function openStore(path, { readOnly = false } = {}) {
         id = Number(db.prepare('INSERT INTO incidents (run, key, ip, subject, severity, time, last, closed) VALUES (?, ?, ?, ?, ?, ?, ?, 0)')
           .run(run, incident.key, incident.ip, incident.subject, incident.severity, incident.time, incident.last).lastInsertRowid);
         liveIds.set(incident, id);
+        // One carried over from before a restart already has findings.
+        for (const f of incident.findings) if (f !== finding) findingIds.set(f, insertFinding(id, run, f));
       } else {
         db.prepare('UPDATE incidents SET severity = ?, time = ?, last = ?, closed = ? WHERE id = ?')
           .run(incident.severity, incident.time, incident.last, Number(type === 'closed'), id);
