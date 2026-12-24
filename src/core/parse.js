@@ -213,6 +213,10 @@ export function createParser({ year, now }) {
     parse,
     read,
     stats,
+    /** Counts from zero again, after lines that only served to catch up. */
+    resetStats() {
+      Object.assign(stats, { lines: 0, unrecognized: 0, failures: 0, successes: 0, first: null, last: null });
+    },
     health,
     /** Connections remembered, for bounded-memory tests. */
     size: () => counted.size,

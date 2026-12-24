@@ -6,15 +6,22 @@
 //
 // Nothing here waits for a sink: sinks queue their own work, so a slow webhook
 // can't delay the next line.
+//
+// With a saved state, the lines an earlier run already read come first. They
+// go through the same parser, engine and tracker, but nothing is reported or
+// stored: they rebuild the attacks in progress and the incidents still open,
+// which that run reported.
 
 import { createEngine } from '../core/engine.js';
 import { createIncidentTracker } from '../core/live-incidents.js';
 import { createParser } from '../core/parse.js';
 import { errorMessage } from './cli.js';
 import { createFollower } from './follow.js';
+import { toSaved } from './state.js';
 
 /** @typedef {import('../types.js').AnalyzerOptions} AnalyzerOptions */
 /** @typedef {import('../core/live-incidents.js').IncidentEvent} IncidentEvent */
+/** @typedef {import('./state.js').SavedState} SavedState */
 
 /**
  * @typedef {object} Sink
@@ -35,12 +42,18 @@ import { createFollower } from './follow.js';
  * @param {number} [settings.idleMs]  Close incidents after this long without findings (log time).
  * @param {number} [settings.closeDeadlineMs]  How long sinks get to finish at shutdown.
  * @param {import('./analyze-stream.js').LineTap} [settings.tap]  Called for every line (for storage).
+ * @param {{ saved: SavedState | null, save: (state: SavedState) => void }} [settings.state]
+ *   Carry on from `saved`, and hand new states to `save`: while running, when caught up, and at the end.
+ * @param {number} [settings.checkpointMs]  Least time between saves while running.
+ * @param {number} [settings.maxReplay]  Most bytes to read again (see follow.js).
  */
-export function startLive({ path, sinks, options = {}, year, fromStart = false, pollMs = 250, idleMs, closeDeadlineMs = 5000, tap }) {
-  const follower = createFollower(path, { pollMs, fromStart });
+export function startLive({ path, sinks, options = {}, year, fromStart = false, pollMs = 250, idleMs, closeDeadlineMs = 5000, tap, state, checkpointMs = 5000, maxReplay }) {
+  const saved = state?.saved ?? null;
+  const follower = createFollower(path, { pollMs, fromStart, resume: saved, holdPartial: state !== undefined, ...(maxReplay !== undefined && { maxReplay }) });
   const parser = createParser({ year, now: Date.now() });
   /** @param {IncidentEvent[]} events */
   const dispatch = (events) => {
+    if (catchingUp) return;
     for (const event of events) {
       for (const sink of sinks) {
         try {
@@ -55,15 +68,51 @@ export function startLive({ path, sinks, options = {}, year, fromStart = false, 
   const notice = (message) => { for (const sink of sinks) sink.onNotice?.(message); };
   const engine = createEngine(options, { keepFindings: false, onFinding: (f, isNew) => dispatch(tracker.onFinding(f, isNew)) });
   const tracker = createIncidentTracker({ ipv6Prefix: engine.options.ipv6Prefix, ...(idleMs !== undefined && { idleMs }) });
+  let catchingUp = saved !== null;
   let lineNo = 0;
-  let lastTime = 0;
+  /** Lines read again after a restart; not counted as read by this run. */
+  let reread = 0;
+  let lastTime = saved?.lastTime ?? 0;
   let sinceFlush = 0;
+  let lastCheckpoint = -Infinity;
+  let lastPosition = '';
+  let isSaveFailing = false;
+  /** @type {() => void} */
+  let isReady = () => {};
+  /** @type {Promise<void>} */
+  const ready = new Promise((resolve) => { isReady = resolve; });
+  const unusable = saved ? engine.restore(saved.rules) : [];
 
   const flush = () => {
     engine.flush();
     dispatch(tracker.advance(lastTime));
     sinceFlush = 0;
   };
+
+  /** The next line is new: from here on, everything is reported. */
+  function caughtUp() {
+    flush();
+    catchingUp = false;
+    reread = lineNo;
+    parser.resetStats();
+    for (const rule of unusable) notice(`what ${rule} had learned was saved with other settings; it is learning again`);
+  }
+
+  async function checkpoint() {
+    if (!state) return;
+    const position = await follower.position();
+    if (!position || JSON.stringify(position) === lastPosition) return;
+    lastCheckpoint = Date.now();
+    try {
+      state.save(toSaved(path, { position, lastTime, rules: engine.save() }));
+      lastPosition = JSON.stringify(position);
+      isSaveFailing = false;
+    } catch (err) {
+      // Detection matters more than the state; it is tried again next time.
+      if (!isSaveFailing) notice(`can't save the state, so a restart would repeat or miss lines: ${errorMessage(err)}`);
+      isSaveFailing = true;
+    }
+  }
 
   const done = (async () => {
     for await (const item of follower.items()) {
@@ -75,12 +124,27 @@ export function startLive({ path, sinks, options = {}, year, fromStart = false, 
             engine.line(info);
           }
           if (event) engine.push(event);
-          tap?.({ text: item.text, lineNo, event, info });
+          if (!catchingUp) tap?.({ text: item.text, lineNo, event, info });
           if (++sinceFlush >= 1000) flush();
           break;
         }
         case 'idle':
           flush();
+          if (Date.now() - lastCheckpoint >= checkpointMs) await checkpoint();
+          isReady();
+          break;
+        case 'resumed': {
+          caughtUp();
+          const open = tracker.size();
+          notice(`carrying on in ${item.file} at byte ${item.offset}, ${open} ${open === 1 ? 'incident' : 'incidents'} still open`);
+          break;
+        }
+        case 'lost':
+          caughtUp();
+          notice(`the saved position in ${path} is gone (rotated away, or the log was edited); reading the log from its start`);
+          break;
+        case 'unreadable':
+          notice(`can't read all of ${item.file}; some lines written while this was not running are missing`);
           break;
         case 'rotated':
           notice(`${path} was rotated; following the new file`);
@@ -95,14 +159,17 @@ export function startLive({ path, sinks, options = {}, year, fromStart = false, 
       }
     }
     flush();
+    await checkpoint();
     dispatch(tracker.closeAll());
     const reports = await Promise.all(sinks.map((s) => s.close?.(closeDeadlineMs)));
-    return { lines: lineNo, stats: parser.stats, health: { ...parser.health.evicted, ...engine.health.evicted }, sinks: reports, size: engine.size() };
+    return { lines: catchingUp ? 0 : lineNo - reread, stats: parser.stats, health: { ...parser.health.evicted, ...engine.health.evicted }, sinks: reports, size: engine.size() };
   })();
 
   return {
     /** Resolves when the follower has stopped and the sinks have closed. */
     done,
+    /** Resolves the first time it has caught up with the log. */
+    ready,
     /** Stops following; `done` resolves after a last read and the sinks' close. */
     async stop() {
       await follower.stop();

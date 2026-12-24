@@ -12,21 +12,34 @@
 //   log-tampering rule treats as high: nothing legitimate empties auth.log;
 // - the file disappearing for a while, and coming back.
 //
+// Given a saved position, it starts there instead: lines read before the
+// position come first, so the rules can catch up, then 'resumed', then
+// everything written since, through any rotations in between (docs/adr/0020).
+//
 // It polls with stat() rather than using fs.watch, which behaves differently
 // on every platform and misses events on network filesystems. Inodes are
 // compared as bigints so they are exact on every OS.
 
 import { readdir, open, stat } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { LineSplitter } from '../core/lines.js';
+import { canUnpack, hashTail, locate, looksRotated, readFrom, rotatedSince } from './rotated.js';
+
+/** @typedef {import('./state.js').Position} Position */
 
 /**
  * Lines and events, in order. 'idle' comes after each poll that has caught up
- * with the file, so a consumer knows when to flush.
+ * with the file, so a consumer knows when to flush. When resuming, lines before
+ * 'resumed' were read by an earlier run; 'lost' comes in its place if the
+ * position is gone, and the log is then read from its start. 'unreadable' is a
+ * rotated copy whose lines are missing.
  * @typedef {{ type: 'line', text: string }
  *   | { type: 'rotated' }
  *   | { type: 'missing' }
  *   | { type: 'idle' }
+ *   | { type: 'resumed', file: string, offset: number }
+ *   | { type: 'lost' }
+ *   | { type: 'unreadable', file: string }
  *   | { type: 'truncated', fromBytes: number, toBytes: number }} FollowItem
  */
 
@@ -40,9 +53,14 @@ import { LineSplitter } from '../core/lines.js';
  * @param {number} [options.maxReadPerPoll]  Bytes read before yielding to the next poll, so a huge backlog
  *   is processed in slices and stop() stays responsive.
  * @param {number} [options.rotationWindowMs]  How recent a rotated sibling must be for a shrink to count as rotation.
+ * @param {{ position: Position, savedAt: number } | null} [options.resume]  Carry on from here (wins over fromStart).
+ * @param {number} [options.maxReplay]  Most bytes before the position to read again.
+ * @param {boolean} [options.holdPartial]  Leave an unfinished last line for the next run, instead of
+ *   returning it at stop().
  */
 export function createFollower(path, {
   pollMs = 250, fromStart = false, maxLineLength, chunkSize = 64 * 1024, maxReadPerPoll = 8 << 20, rotationWindowMs = 60_000,
+  resume = null, maxReplay = 64 << 20, holdPartial = false,
 } = {}) {
   let stopped = false;
   /** @type {(() => void) | null} */
@@ -50,6 +68,17 @@ export function createFollower(path, {
   /** @type {Promise<void> | null} */
   let running = null;
   const splitter = new LineSplitter(maxLineLength);
+  let toResume = resume;
+  /** @type {import('node:fs/promises').FileHandle | null} */
+  let handle = null;
+  let inode = -1n;
+  let offset = 0;
+  /** Where reading this file began, and the end of its last whole line. */
+  let start = 0;
+  let lineEnd = 0;
+  /** The position when the file was closed at stop(). */
+  /** @type {Position | null} */
+  let finalPosition = null;
 
   /** Waits for the next poll, or until stop(). */
   const pause = () => new Promise((resolve) => {
@@ -72,7 +101,6 @@ export function createFollower(path, {
   /** Whether logrotate just made a copy of the file next to it. */
   async function freshlyRotated() {
     const dir = dirname(path);
-    const name = basename(path);
     const since = Date.now() - rotationWindowMs;
     let entries;
     try {
@@ -81,37 +109,124 @@ export function createFollower(path, {
       return false;
     }
     for (const entry of entries) {
-      if (entry === name || !(entry.startsWith(`${name}.`) || entry.startsWith(`${name}-`))) continue;
+      if (!looksRotated(join(dir, entry), path)) continue;
       const s = await stat(join(dir, entry)).catch(() => null);
       if (s && s.mtimeMs >= since) return true;
     }
     return false;
   }
 
+  /** @returns {Promise<Position | null>} */
+  async function currentPosition() {
+    if (!handle || toResume) return null;
+    const tail = await hashTail(handle, lineEnd);
+    return tail === null ? null : { inode: String(inode), start, offset: lineEnd, tail };
+  }
+
   /** @returns {AsyncGenerator<FollowItem>} */
   async function* items() {
-    /** @type {import('node:fs/promises').FileHandle | null} */
-    let handle = null;
-    let inode = -1n;
-    let offset = 0;
     let opened = false;
     let missing = false;
     const buffer = Buffer.alloc(chunkSize);
 
     /**
-     * Reads what has been appended since the last read.
+     * Reads what has been appended since the last read, up to byte `end`.
      * @returns {AsyncGenerator<FollowItem>}
      */
-    async function* drain() {
+    async function* drain(end = Infinity) {
       if (!handle) return;
       let read = 0;
-      while (read < maxReadPerPoll) {
-        const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset);
+      while (read < maxReadPerPoll && offset < end) {
+        const { bytesRead } = await handle.read(buffer, 0, Math.min(buffer.length, end - offset), offset);
         if (bytesRead === 0) break;
+        const newline = buffer.subarray(0, bytesRead).lastIndexOf(0x0a);
+        if (newline !== -1) lineEnd = offset + newline + 1;
         offset += bytesRead;
         read += bytesRead;
         for (const text of splitter.push(buffer.subarray(0, bytesRead))) yield /** @type {FollowItem} */ ({ type: 'line', text });
       }
+    }
+
+    /** @param {number} at */
+    const startAt = (at) => { offset = start = lineEnd = at; };
+
+    /**
+     * Finds the saved position, and reads up to the present: the lines before
+     * it, those after it, and any copies rotated since. The log is opened
+     * before looking for copies: if it is rotated meanwhile, it is still the
+     * one to read after them.
+     * @param {NonNullable<typeof resume>} saved
+     * @returns {AsyncGenerator<FollowItem>}
+     */
+    async function* pickUp({ position, savedAt }) {
+      handle = await open(path, 'r');
+      const info = await handle.stat({ bigint: true });
+      inode = info.ino;
+      startAt(0);
+      const found = await locate({ file: path, handle, inode: String(inode) }, position);
+      if (!found) {
+        yield { type: 'lost' };
+        const shrank = String(info.ino) === position.inode && Number(info.size) < position.offset;
+        if (shrank && !(await rotatedSince(path, savedAt))) {
+          yield { type: 'truncated', fromBytes: position.offset, toBytes: Number(info.size) };
+        }
+        return;
+      }
+
+      // With a limit, reading begins inside a line. Begin one byte early, so
+      // that the first "line" is always the rest of that one, and drop it: an
+      // attacker could have made it look like a whole line.
+      const isCut = position.offset - maxReplay > position.start;
+      const from = isCut ? position.offset - maxReplay - 1 : position.start;
+      let toDrop = isCut ? 1 : 0;
+      const resumed = /** @type {const} */ ({ type: 'resumed', file: found.file, offset: position.offset });
+
+      if (found.file === path) {
+        startAt(from);
+        for (let before = -1; offset < position.offset && offset !== before && !stopped;) {
+          before = offset; // no progress means it just shrank, which the main loop deals with
+          for await (const item of drain(position.offset)) if (toDrop-- <= 0) yield item;
+        }
+        if (stopped) return;
+        splitter.end();
+        startAt(offset);
+        start = Math.min(position.start, offset);
+        yield resumed;
+        return;
+      }
+
+      let left = position.offset - from;
+      let isResumed = false;
+      for (const file of [found.file, ...found.newer]) {
+        try {
+          if (!canUnpack(file)) throw new Error('unknown compression');
+          for await (const chunk of readFrom(file, file === found.file ? from : 0)) {
+            if (stopped) return;
+            const before = chunk.subarray(0, left);
+            left -= before.length;
+            for (const text of splitter.push(before)) if (toDrop-- <= 0) yield { type: 'line', text };
+            if (left > 0) continue;
+            if (!isResumed) {
+              isResumed = true;
+              splitter.end();
+              yield resumed;
+            }
+            for (const text of splitter.push(chunk.subarray(before.length))) yield { type: 'line', text };
+          }
+        } catch {
+          yield { type: 'unreadable', file };
+        }
+        // Whatever went wrong, what comes next is new and must be reported.
+        if (!isResumed) {
+          isResumed = true;
+          left = 0;
+          splitter.end();
+          yield resumed;
+        }
+        const last = splitter.end();
+        if (last !== null) yield { type: 'line', text: last };
+      }
+      yield { type: 'rotated' };
     }
 
     async function closeHandle() {
@@ -129,11 +244,18 @@ export function createFollower(path, {
           if (last !== null) yield { type: 'line', text: last };
           await closeHandle();
         }
+        if (!handle && info && toResume) {
+          yield* pickUp(toResume);
+          if (stopped) break;
+          toResume = null;
+          opened = true;
+          continue; // look again: it may have been rotated in the meantime
+        }
         if (!handle) {
           if (info) {
             handle = await open(path, 'r');
             inode = info.ino;
-            offset = !opened && !fromStart ? Number(info.size) : 0;
+            startAt(!opened && !fromStart ? Number(info.size) : 0);
             if (opened) yield { type: 'rotated' };
             opened = true;
             missing = false;
@@ -154,20 +276,25 @@ export function createFollower(path, {
           splitter.end();
           if (await freshlyRotated()) {
             yield { type: 'rotated' };
-            offset = 0;
+            startAt(0);
           } else {
             yield { type: 'truncated', fromBytes, toBytes: Number(info.size) };
-            offset = Number(info.size);
+            const from = Math.min(start, Number(info.size));
+            startAt(Number(info.size));
+            start = from;
           }
         }
         yield* drain();
         yield { type: 'idle' };
         if (!stopped) await pause();
       }
-      yield* drain();
-      const last = splitter.end();
-      if (last !== null) yield { type: 'line', text: last };
+      if (!toResume) {
+        yield* drain();
+        const last = splitter.end();
+        if (last !== null && !holdPartial) yield { type: 'line', text: last };
+      }
     } finally {
+      finalPosition = await currentPosition();
       await closeHandle();
     }
   }
@@ -190,6 +317,12 @@ export function createFollower(path, {
         }
       })();
     },
+    /**
+     * The end of the last whole line handed out, for a later `resume`. To be
+     * asked at an 'idle' item, or after the end. Null when there is none (yet):
+     * no file, or still catching up with a saved position.
+     */
+    position: async () => finalPosition ?? currentPosition(),
     /** Lines cut off for being too long, so far. */
     get oversized() {
       return splitter.oversized;

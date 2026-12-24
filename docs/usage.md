@@ -22,6 +22,8 @@ Options:
   --json              Print the results as JSON (with --follow: one JSON object per line)
   --follow            Keep watching the log, through rotation, and report incidents as they happen
   --from-start        With --follow, read what is already in the file first
+  --state <file>      With --follow, remember the position and what was learned in this file, and
+                      carry on from there after a restart (--from-start then only applies the first time)
   --discord           Send alerts to the Discord webhook in DISCORD_WEBHOOK_URL (or .env)
   --config <file>     Settings file (default log-analyzer.config.json, if it exists)
   --print-config      Print the effective settings as a config file and exit
@@ -64,6 +66,34 @@ Every rule's settings can go in one JSON file. Copy [log-analyzer.config.example
 That is the Docker-lab break-in, replayed into a file a few lines at a time: the attack is reported at its fifth guess, escalated when the attacker gets in, and the backdoor account joins the same incident. `(also)` lines are new findings in an incident that is already open; they don't send a second Discord alert.
 
 It survives logrotate in both modes (rename-and-create, and copytruncate) and the file briefly disappearing. It reports the file shrinking with no rotated copy beside it as log tampering, at high severity. Memory stays flat, because rule state is bounded and incidents close after 24 hours without news (`live.incidentIdle`). Ctrl+C or SIGTERM stops it cleanly: it reads what is left, closes the open incidents, and gives pending alerts up to 5 seconds. With `--json`, each incident event is one JSON object per line, for piping into other tools.
+
+#### Restarts
+
+By default a restart begins at the end of the log, and what was logged in the meantime is never looked at. With `--state` it carries on where it left off:
+
+```sh
+sudo node bin/analyze.js --follow --state /var/lib/log-analyzer/state.json /var/log/auth.log
+```
+
+- Lines written while it was down are analyzed, also if the log was rotated since (renamed, copied, or gzipped).
+- An attack that spans the restart is still one attack: guesses on both sides add up, and an incident already reported is only reported again if it escalates.
+- The networks each user logs in from stay known, so the new-source rule doesn't learn for another 24 hours.
+- If the log was cut short in the meantime without being rotated, that is reported as tampering. If the saved position can't be found at all, the log is read from its start, with a notice.
+
+The file holds usernames and networks but no log lines, and only its owner can read it. After a crash (rather than a stop), the last few seconds may be reported twice. A damaged state file is an error; delete it to start over. How it works and its limits: [ADR-0020](adr/0020-surviving-a-restart.md).
+
+#### Running as a service
+
+[deploy/log-analyzer.service](../deploy/log-analyzer.service) is a systemd unit for a server with the analyzer in `/opt/log-analyzer` and Node.js in `/usr/bin/node`. It runs as a throwaway user that can read logs through the `adm` group (Debian and Ubuntu) and write only to `/var/lib/log-analyzer`, where it keeps its state.
+
+```sh
+sudo cp deploy/log-analyzer.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now log-analyzer
+journalctl -u log-analyzer -f    # the incidents
+```
+
+The first start begins at the end of the log. For Discord alerts, add `--discord` to `ExecStart` and put `DISCORD_WEBHOOK_URL=…` in `/etc/log-analyzer.env`, owned by root with mode 0600.
 
 ### Discord alerts
 

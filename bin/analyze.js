@@ -6,8 +6,9 @@
 // Exit codes: 0 nothing high-severity found (or live mode stopped cleanly),
 // 1 high-severity findings, 2 bad arguments, a bad config, or unreadable input.
 
-import { existsSync } from 'node:fs';
+import { accessSync, constants, existsSync } from 'node:fs';
 import { open } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { toConfig } from '../src/core/config.js';
 import { resolveOptions } from '../src/core/options.js';
@@ -17,8 +18,10 @@ import { errorMessage, fail } from '../src/io/cli.js';
 import { ConfigError, DEFAULT_CONFIG_PATH, loadConfig } from '../src/io/config.js';
 import { gunzipIfNeeded } from '../src/io/gunzip.js';
 import { startLive } from '../src/io/live.js';
+import { looksRotated } from '../src/io/rotated.js';
 import { createDiscordSink } from '../src/io/sinks/discord.js';
 import { createJsonLinesSink, createTerminalSink } from '../src/io/sinks/terminal.js';
+import { loadState, saveState } from '../src/io/state.js';
 import { duration, formatJson, formatText } from '../src/report.js';
 
 /** @typedef {import('../src/types.js').AnalyzerOptions} AnalyzerOptions */
@@ -37,6 +40,8 @@ Options:
   --json              Print the results as JSON (with --follow: one JSON object per line)
   --follow            Keep watching the log, through rotation, and report incidents as they happen
   --from-start        With --follow, read what is already in the file first
+  --state <file>      With --follow, remember the position and what was learned in this file, and
+                      carry on from there after a restart (--from-start then only applies the first time)
   --discord           Send alerts to the Discord webhook in DISCORD_WEBHOOK_URL (or .env)
   --db <file>         Also store the lines, events, incidents and findings in this SQLite file
   --config <file>     Settings file (default ${DEFAULT_CONFIG_PATH}, if it exists)
@@ -99,6 +104,7 @@ if (values['print-config']) {
 if (positionals.length !== 1) usageError('give exactly one log file, or - for stdin');
 if (values.year !== undefined && !/^\d{4}$/.test(values.year)) usageError('--year must be a four-digit year');
 if (values['from-start'] && !values.follow) usageError('--from-start only makes sense with --follow');
+if (values.state !== undefined && !values.follow) usageError('--state only makes sense with --follow');
 const year = values.year === undefined ? undefined : Number(values.year);
 const source = positionals[0];
 
@@ -164,6 +170,29 @@ function finishStoredRun(stored, totals) {
   console.error(`stored as run ${stored.run} in ${values.db}`);
 }
 
+/**
+ * Reads the --state file, and checks that it can be written later on.
+ * @param {string} file
+ * @param {string} log
+ */
+function openState(file, log) {
+  if (looksRotated(file, log)) {
+    fail(`the state file can't be named like a rotated copy of the log (${file})`);
+  }
+  let saved;
+  try {
+    saved = loadState(file, log);
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+  try {
+    accessSync(dirname(resolve(file)), constants.W_OK);
+  } catch (err) {
+    fail(`can't write state file ${file}: ${errorMessage(err)}`);
+  }
+  return { saved, save: (/** @type {import('../src/io/state.js').SavedState} */ s) => saveState(file, s) };
+}
+
 /** Whether to colour terminal output. */
 function useColor() {
   return Boolean(process.stdout.isTTY && !process.env.NO_COLOR);
@@ -179,6 +208,7 @@ async function follow(path, alerts) {
   /** @type {Sink[]} */
   const sinks = [values.json ? createJsonLinesSink({ write }) : createTerminalSink({ write, color: useColor() })];
   if (alerts) sinks.push(alerts);
+  const state = values.state === undefined ? undefined : openState(values.state, path);
   const stored = beginStoredRun('follow', path);
   if (store && stored) {
     const db = store;
@@ -186,7 +216,7 @@ async function follow(path, alerts) {
   }
   const live = startLive({
     path, sinks, options, year, fromStart: values['from-start'] ?? false,
-    pollMs: config.settings.live.pollMs, idleMs: config.settings.live.idleMs, tap: stored?.tap,
+    pollMs: config.settings.live.pollMs, idleMs: config.settings.live.idleMs, tap: stored?.tap, state,
   });
   let stopping = false;
   for (const signal of /** @type {const} */ (['SIGINT', 'SIGTERM'])) {
@@ -273,6 +303,7 @@ function readArgs() {
         json: { type: 'boolean' },
         follow: { type: 'boolean' },
         'from-start': { type: 'boolean' },
+        state: { type: 'string' },
         discord: { type: 'boolean' },
         db: { type: 'string' },
         config: { type: 'string' },

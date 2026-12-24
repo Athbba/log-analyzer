@@ -106,6 +106,11 @@ having looked, or having missed the attack.
 - [x] Gzipped logs are read; input with no recognized line exits 2. *Check: gzip gives the plain log's incidents from a file and stdin; cut-off gzip, other formats and a zero-filled log are errors and leave no stored run.*
 - [x] Attempts on key-only servers are counted ([ADR-0019](docs/adr/0019-connections-that-end-before-login.md)). *Check: brute force and breach found without a `Failed` line; the lab log gains no failures; evaluation unchanged; connection memory capped.*
 
+## Live mode survives restarts (`claude/live-restarts-*`)
+
+- [x] `--state`: carry on after a restart, through rotation, with learned networks ([ADR-0020](docs/adr/0020-surviving-a-restart.md)). *Check: restarting at 7 sets of points in the sample log gives the incidents of an uninterrupted run; rename, copytruncate, gzip and lost positions on real files; SIGTERM and SIGKILL through the CLI.*
+- [x] systemd unit. *Check: `systemd-analyze verify`.*
+
 ## Deferred
 
 - [ ] Dashboard sorting, pagination past the caps, exports, a per-source page, run comparison, a manual theme switch. *Check: each its own tested change.*
