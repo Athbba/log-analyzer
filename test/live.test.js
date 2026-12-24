@@ -18,9 +18,16 @@ import { startLive } from '../src/io/live.js';
 const BIN = fileURLToPath(new URL('../bin/analyze.js', import.meta.url));
 const SAMPLE = fileURLToPath(new URL('../samples/auth.log', import.meta.url));
 
-/** RFC 3339 lines a few seconds apart, starting at 13:00 (no unusual hour). */
-let second = 0;
-const stamp = () => `2026-10-17T13:${String(Math.floor(second / 60)).padStart(2, '0')}:${String(second++ % 60).padStart(2, '0')}.000000+00:00`;
+/**
+ * RFC 3339 lines 100 ms apart, starting at 13:00. Even the soak test's 100,000
+ * lines end before 16:00, so no login falls in the unusual hours (01:00-05:00).
+ */
+let clock = Date.UTC(2026, 9, 17, 13);
+const stamp = () => {
+  const time = new Date(clock).toISOString();
+  clock += 100;
+  return time;
+};
 const failure = (ip, user = 'deploy') => `${stamp()} web01 sshd-session[900]: Failed password for ${user} from ${ip} port 4000 ssh2\n`;
 const login = (ip, user = 'deploy') => `${stamp()} web01 sshd-session[901]: Accepted password for ${user} from ${ip} port 4001 ssh2\n`;
 
@@ -169,7 +176,7 @@ test('soak: a long hostile stream keeps live state bounded', async (t) => {
   writeFileSync(file, '');
   const live = startLive({ path: file, sinks: [], pollMs: 5, options: { limits: { maxKeys: 2000 } } });
   await sleep(30);
-  // 100,000 failures from 50,000 addresses, written in bursts, plus logins.
+  // 98,000 failures from 49,000 addresses and 2,000 logins, written in bursts.
   for (let burst = 0; burst < 50; burst++) {
     let text = '';
     for (let i = 0; i < 2000; i++) {
@@ -183,6 +190,7 @@ test('soak: a long hostile stream keeps live state bounded', async (t) => {
   const sizes = live.engine.size();
   const result = await live.stop();
   assert.equal(result.lines, 100_000);
+  assert.equal(result.stats.unrecognized, 0, 'every line reaches the engine');
   for (const [rule, { keys }] of Object.entries(sizes)) assert.ok(keys <= 3 * 2000, `${rule} holds ${keys} keys`);
   assert.ok(live.tracker.size() === 0, 'every incident closed at shutdown');
 });
