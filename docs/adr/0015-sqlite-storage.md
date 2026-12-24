@@ -41,4 +41,5 @@ be right. ADR-0003 rules out runtime dependencies such as `better-sqlite3`.
 - `--db runs.db` works for a one-off analysis and for `--follow`, where each
   incident event updates its rows.
 - Storing every line roughly doubles the work per line; it is opt-in.
-- No retention policy yet: the database grows with every run.
+- No retention policy yet: the database grows with every run. (Since ADR-0024
+  it can be limited.)

@@ -7,7 +7,7 @@ import { EVIDENCE_COUNT_CAP, RULES, SEVERITIES } from './queries.js';
 
 /** @typedef {import('./queries.js').Filters} Filters */
 /** @typedef {import('../types.js').Finding} Finding */
-/** @typedef {{id:number, source:string, mode:string, started_at:string, first:number|null, last:number|null, lines:number}} RunSummary */
+/** @typedef {{id:number, source:string, mode:string, started_at:string, first:number|null, last:number|null, lines:number, stats?:{removedLines?:number}|null}} RunSummary */
 /** @typedef {{id:number, ip:string|null, subject:string|null, severity:string, time:number, last:number, findings:number, rules:string}} IncidentRow */
 /** @typedef {{high:number, medium:number, low:number, total:number}} Counts */
 const EMPTY_FILTERS = { severities: [], rule: null, q: '', from: null, to: null };
@@ -119,6 +119,9 @@ function ruleCell(list) {
   return html`<span class="rules" title="${capital(rules.join(', '))}">${rules.slice(0, 2).map((r) => html`<span class="rule-chip">${capital(r)}</span>`)}${rest.length ? html`<span class="rule-more" aria-hidden="true">+${rest.length} more</span><span class="sr-only">, ${rest.join(', ')}</span>` : ''}</span>`;
 }
 
+/** How many lines the limits on the database removed from a run (io/retention.js). @param {RunSummary} run */
+const removedLines = (run) => Number(run.stats?.removedLines) || 0;
+
 /** @param {{run:RunSummary, runs:{id:number,source:string,started_at:string}[], incidents:IncidentRow[], total:number, trace:number[], marks:Map<number,number[]>, filters:Filters, counts?:Counts, facets?:Counts}} data */
 export function overviewPage({ run, runs, incidents, total, trace, marks, filters, counts, facets }) {
   const filtered = isFiltered(filters);
@@ -130,7 +133,7 @@ export function overviewPage({ run, runs, incidents, total, trace, marks, filter
 ${badge(i.severity)}<span class="where">${i.ip ?? i.subject ?? 'Multiple sources'}</span>${ruleCell(i.rules)}<span class="count"><span class="sr-only">Findings: </span>${num(i.findings)}<span class="count-word" aria-hidden="true"> ${i.findings === 1 ? 'finding' : 'findings'}</span></span><span class="when">${stamp(i.time)}<span class="range-end-time">${stamp(i.last)}</span></span></a></li>`)}</ol></div></div>`;
   const body = html`<main id="main">
 <section class="summary"><h1>${run.source}</h1>${picker}</section>
-<div class="telemetry"><span><span class="meta-key">Lines</span><span>${num(run.lines)}</span></span><span><span class="meta-key">Window</span><span>${hasSpan ? span(/** @type {number} */ (run.first), /** @type {number} */ (run.last)) : 'Unavailable'}</span></span><span><span class="meta-key">Source</span><span>${run.mode === 'follow' ? 'FOLLOW' : 'FILE'}</span></span><span><span class="meta-key">Clock</span><span>SERVER LOCAL</span></span></div>
+<div class="telemetry"><span><span class="meta-key">Lines</span><span>${num(run.lines)}</span></span>${removedLines(run) > 0 ? html`<span><span class="meta-key">Lines removed</span><span>${num(removedLines(run))} older, to save space</span></span>` : ''}<span><span class="meta-key">Window</span><span>${hasSpan ? span(/** @type {number} */ (run.first), /** @type {number} */ (run.last)) : 'Unavailable'}</span></span><span><span class="meta-key">Source</span><span>${run.mode === 'follow' ? 'FOLLOW' : 'FILE'}</span></span><span><span class="meta-key">Clock</span><span>SERVER LOCAL</span></span></div>
 <div class="metrics"><span><span class="meta-key">Matching incidents</span><span class="metric-value">${num(totals.total)}</span></span>${SEVERITIES.map((s) => html`<span>${badge(s)}<span class="metric-value">${num(totals[/** @type {'high'|'medium'|'low'} */ (s)])}</span></span>`)}<span class="metric-scope">Current filters · ${num(total)} in run</span></div>
 ${hasSpan ? timeline({ run: run.id, first: /** @type {number} */ (run.first), last: /** @type {number} */ (run.last), trace, incidents, marks, filters }) : ''}
 <div class="workspace"><form id="filters-form" class="filters" method="get" action="/">
@@ -202,7 +205,7 @@ ${summary ? caseFacts(summary, findings.length, total) : ''}
     const [first, ...rest] = describe(finding);
     return html`<li class="finding" id="finding-${id}"><div class="finding-head"><time>${stamp(finding.time)}</time><span class="rule">${capital(ruleLabel(finding.rule))}</span>${badge(finding.severity)}${attackHtml(finding)}</div>
 <p class="what">${first}</p>${rest.map((line) => html`<p class="detail">${line}</p>`)}
-${lines.length ? html`<div class="evidence"><details${n === opened ? new Html(' open') : ''}><summary><span>${evidenceLabel(lines, count ?? lines.length, more)}</span><span class="disclosure-label">Raw evidence</span></summary><pre class="log" id="evidence-${id}" tabindex="0" aria-label="Log evidence for ${ruleLabel(finding.rule)}">${lines.map((l) => html`<span class="log-line"><span class="ln" aria-hidden="true">${l.line}</span><code class="log-raw">${highlightLog(l.text)}</code></span>`)}</pre></details><button type="button" class="copy-button" data-copy="evidence-${id}" aria-label="Copy raw log lines for finding ${id}" hidden>Copy raw</button></div>` : html`<p class="detail">No stored log lines for this finding.</p>`}</li>`;
+${lines.length ? html`<div class="evidence"><details${n === opened ? new Html(' open') : ''}><summary><span>${evidenceLabel(lines, count ?? lines.length, more)}</span><span class="disclosure-label">Raw evidence</span></summary><pre class="log" id="evidence-${id}" tabindex="0" aria-label="Log evidence for ${ruleLabel(finding.rule)}">${lines.map((l) => html`<span class="log-line"><span class="ln" aria-hidden="true">${l.line}</span><code class="log-raw">${highlightLog(l.text)}</code></span>`)}</pre></details><button type="button" class="copy-button" data-copy="evidence-${id}" aria-label="Copy raw log lines for finding ${id}" hidden>Copy raw</button></div>` : html`<p class="detail">No stored log lines for this finding.</p>`}${removedLines(run) > 0 && (run.first === null || finding.time < run.first) ? html`<p class="detail">Older log lines of this finding were removed from the database to save space.</p>` : ''}</li>`;
   })}</ol></main>`;
   return layout({ title: `${capital(incident.severity)} incident: ${where}`, body });
 }

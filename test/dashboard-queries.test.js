@@ -158,3 +158,29 @@ test('timeline marks come from the charted incidents, however many findings come
     assert.deepEqual(findingMarks(store.db, []), new Map());
   } finally { store.close(); }
 });
+
+test('a run that lost old lines to a limit says so, in total and at each finding it concerns', async () => {
+  const burst = (/** @type {number} */ day, /** @type {string} */ ip) => Array.from({ length: 6 }, (_, i) =>
+    `${syslogTime(day * 86_400_000 + i * 1000)} web01 sshd[1]: Failed password for root from ${ip} port 1 ssh2`);
+  const { store, run } = await storeRun([...burst(0, '192.0.2.1'), ...burst(1, '192.0.2.2')]);
+  try {
+    const pages = () => {
+      const summary = /** @type {NonNullable<ReturnType<typeof runSummary>>} */ (runSummary(store.db, run));
+      const incidents = incidentsFor(store.db, run, filters);
+      const detail = (/** @type {string} */ ip) => {
+        const found = /** @type {NonNullable<ReturnType<typeof incidentDetail>>} */ (incidentDetail(store.db, incidents.find((i) => i.ip === ip)?.id ?? 0));
+        return incidentPage({ run: summary, ...found });
+      };
+      return {
+        overview: overviewPage({ run: summary, runs: [], incidents, total: 2, trace: [], marks: new Map(), filters }),
+        old: detail('192.0.2.1'), recent: detail('192.0.2.2'),
+      };
+    };
+    for (const page of Object.values(pages())) assert.doesNotMatch(page, /removed/i);
+    store.db.exec("DELETE FROM lines WHERE line <= 4; DELETE FROM events WHERE line <= 4; UPDATE runs SET stats = json_set(stats, '$.removedLines', 1234)");
+    const { overview, old, recent } = pages();
+    assert.match(overview, /Lines removed<\/span><span>1,234 older/);
+    assert.match(old, /older log lines .* were removed/i);
+    assert.doesNotMatch(recent, /removed/i);
+  } finally { store.close(); }
+});

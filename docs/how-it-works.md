@@ -176,6 +176,7 @@ The synthetic sample only contains formats the generator knows about, so the ana
 - `test/journal.test.js`: the systemd journal: forged and hostile entries, restarts, journalctl failing, and unreadable journals being errors. `scripts/journal-check.js` repeats the main cases on a real one.
 - `test/discord.test.js`: the Discord sink against a local mock webhook: dedup, hostile content kept inert, 429 with `retry_after`, 5xx retries, 4xx not retried, a slow server not blocking the caller, the rate limit, a full queue, and a hanging server at shutdown.
 - `test/store.test.js`, `test/sql-rules.test.js`: what `--db` stores, drill-down from a finding to its raw lines, hostile strings stored as data, the schema version, read-only access, live mode storage, and the SQL rules matching the JavaScript ones.
+- `test/retention.test.js`: limits on the database: what goes by age and by size, what is kept, and the file staying near its limit.
 - `test/dashboard.test.js`: hostile usernames rendered inert on every page, security headers on every response, methods, Host and cross-site refusal, result caps, and loopback-only binding.
 - `test/attack.test.js`: the ATT&CK technique of every rule and kind of account change, and the labels in the terminal, JSON, live JSON lines and SQLite, plus the links in `docs/detections.md`.
 - `test/sample.test.js`: an end-to-end check that the sample log produces exactly the incidents in its answer key ([full report](usage.md#the-full-report-for-the-sample-log)), plus the command line (exit codes, `--json`, stdin, bad arguments).
@@ -242,6 +243,7 @@ src/io/log-files.js             several files, put in order and read as one log
 src/core/journal.js, src/io/journal.js  the systemd journal, as auth.log lines
 src/io/sinks/                   live outputs: terminal, JSON lines, Discord
 src/io/store.js, sql-rules.js   SQLite storage, drill-down, and two rules in SQL
+src/io/retention.js             limits on the database, by age and size
 bin/dashboard.js, src/dashboard/  local read-only dashboard: server, queries, HTML views
 src/parse.js, src/detectors.js  stable entry points: parseLines(), analyze()
 src/report.js                   terminal and JSON output

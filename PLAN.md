@@ -121,6 +121,8 @@ having looked, or having missed the attack.
 
 - [x] `--journal`: read and follow the systemd journal ([ADR-0023](docs/adr/0023-reading-the-systemd-journal.md)). *Check: hostile entries, restarts and unreadable journals against a stand-in; `scripts/journal-check.js` against a real journal in CI.*
 - [x] Several files in one run. *Check: the sample log split in three, in any order, gives the incidents of the whole; unreadable and repeated files are errors.*
+- [x] Database limits by age and size ([ADR-0024](docs/adr/0024-limits-on-the-database.md)). *Check: 60 MB written with a 10 MB limit stays under 15 MB; open incidents and a run in use are kept; browser review of the notice.*
+- [x] Live data is committed when caught up. *Check: a second connection sees it while running, before the state is saved.*
 
 ## Deferred
 

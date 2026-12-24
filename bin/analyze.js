@@ -10,7 +10,7 @@ import { accessSync, constants, existsSync } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { toConfig } from '../src/core/config.js';
+import { MIN_KEEP_MS, parseDuration as parseAge, parseSize, toConfig } from '../src/core/config.js';
 import { resolveOptions } from '../src/core/options.js';
 import { DEFAULTS } from '../src/detectors.js';
 import { analyzeStream } from '../src/io/analyze-stream.js';
@@ -49,6 +49,8 @@ Options:
                       carry on from there after a restart (--from-start then only applies the first time)
   --discord           Send alerts to the Discord webhook in DISCORD_WEBHOOK_URL (or .env)
   --db <file>         Also store the lines, events, incidents and findings in this SQLite file
+  --db-keep <time>    Remove data older than this from the database, e.g. 90d (default: keep all)
+  --db-max-size <n>   Remove the oldest data when it gets larger, e.g. 500MB, 2GB (default: no limit)
   --config <file>     Settings file (default ${DEFAULT_CONFIG_PATH}, if it exists)
   --print-config      Print the effective settings as a config file and exit
   --threshold <n>     Failed logins from one IP that count as brute force (default ${DEFAULTS.threshold})
@@ -104,6 +106,13 @@ const options = {
   night: values.night === undefined ? config.options.night : parseHours(values.night),
   adminGroups: values['admin-groups'] === undefined ? config.options.adminGroups : parseGroups(values['admin-groups']),
 };
+const storage = {
+  keepMs: values['db-keep'] === undefined ? config.settings.storage.keepMs : parseAge(values['db-keep']),
+  maxBytes: values['db-max-size'] === undefined ? config.settings.storage.maxBytes : parseSize(values['db-max-size']),
+};
+if (values['db-keep'] !== undefined && (storage.keepMs ?? 0) < MIN_KEEP_MS) usageError('--db-keep must be at least one day, like 90d');
+if (values['db-max-size'] !== undefined && storage.maxBytes === null) usageError('--db-max-size must be at least 10MB, like 500MB or 2GB');
+config.settings = { ...config.settings, storage };
 if (values['print-config']) {
   console.log(JSON.stringify(toConfig(resolveOptions(options), config.settings), null, 2));
   process.exit(0);
@@ -119,6 +128,7 @@ if (values.journal) {
 if (values.year !== undefined && !/^\d{4}$/.test(values.year)) usageError('--year must be a four-digit year');
 if (values['from-start'] && !values.follow) usageError('--from-start only makes sense with --follow');
 if (values.state !== undefined && !values.follow) usageError('--state only makes sense with --follow');
+if ((values['db-keep'] ?? values['db-max-size']) !== undefined && values.db === undefined) usageError('--db-keep and --db-max-size only make sense with --db');
 const year = values.year === undefined ? undefined : Number(values.year);
 const source = values.journal ? JOURNAL : positionals[0];
 const sourceName = values.journal ? 'systemd journal' : source === '-' ? 'stdin' : source;
@@ -148,7 +158,7 @@ let store = null;
 if (values.db !== undefined) {
   const { openStore } = await import('../src/io/store.js');
   try {
-    store = openStore(values.db);
+    store = openStore(values.db, { limits: storage });
   } catch (err) {
     fail(`can't open ${values.db}: ${errorMessage(err)}`);
   }
@@ -182,6 +192,11 @@ function finishStoredRun(stored, totals) {
   if (!store || !stored) return;
   store.finishRun(stored.run, totals);
   store.close();
+  const { lines, runs } = store.removed();
+  if (lines + runs > 0) {
+    const limits = [storage.keepMs !== null && '--db-keep', storage.maxBytes !== null && '--db-max-size'].filter(Boolean).join(' and ');
+    console.error(`removed ${lines.toLocaleString('en-US')} old lines from ${values.db} to stay within ${limits}`);
+  }
   console.error(`stored as run ${stored.run} in ${values.db}`);
 }
 
@@ -335,6 +350,8 @@ function readArgs() {
         state: { type: 'string' },
         discord: { type: 'boolean' },
         db: { type: 'string' },
+        'db-keep': { type: 'string' },
+        'db-max-size': { type: 'string' },
         config: { type: 'string' },
         'print-config': { type: 'boolean' },
         threshold: { type: 'string' },
