@@ -80,7 +80,7 @@ The parser and the rules are pure functions: no files, network or clock. Everyth
 
 - **137 automated tests**, run on every pull request.
 - **Real OpenSSH logs:** CI runs a Docker lab that attacks a real SSH server and checks the analyzer catches every attack.
-- **Measured accuracy:** precision and recall for each rule on 40 labelled synthetic logs, published in [docs/evaluation.md](docs/evaluation.md).
+- **Measured accuracy:** precision and recall for each rule, and how many alerts are false, on 40 labelled synthetic logs, published in [docs/evaluation.md](docs/evaluation.md).
 
 Design, testing and benchmarks in detail: [docs/how-it-works.md](docs/how-it-works.md).
 

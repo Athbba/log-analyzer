@@ -17,9 +17,9 @@ out from the finding itself ([ADR-0017](adr/0017-attack-labels.md)).
 |---|---|---|
 | [Brute force](#brute-force) | many failed logins from one source in a short time | medium; high if that source logs in |
 | [Password spray](#password-spray) | many real accounts tried a few times each from one source | medium; high on a login as one of them |
-| [Distributed brute force](#distributed-brute-force) | one account guessed from many sources | medium; high on a login from one of them |
+| [Distributed brute force](#distributed-brute-force) | one account guessed from many sources | medium (low from the account's own networks); high on a login from one of them |
 | [Possible breach](#possible-breach) | a login from a source that just failed | low; high after 5+ failures or a brute force |
-| [New source](#new-source) | a login from a network the user never used | low for keys, medium for passwords |
+| [New source](#new-source) | a login from a network the user never used | low for keys and between internal networks, medium for passwords |
 | [Unusual hour](#unusual-hour) | a login in the night window | low |
 | [Account change](#account-change) | a new user, or a user given admin rights | low, medium, or high if made from a breached session |
 | [Log tampering](#log-tampering) | lines removed from or spliced into the log, truncation | low (gaps, NULs), medium (time going back), high (truncation) |
@@ -65,12 +65,17 @@ about an attempt on a real account
 ([ADR-0019](adr/0019-connections-that-end-before-login.md)). This holds for
 every rule that counts failed logins.
 
-**Tuning:** `bruteForce.threshold`, `bruteForce.window`, `bruteForce.ipv6Prefix`;
+**Typos:** one or two failures (`typoAttempts`) followed by a login as the same
+user from the same source stop counting, unless an attack is already under way.
+Several people behind one office address who mistype within ten minutes are not
+a brute force ([ADR-0022](adr/0022-fewer-false-alerts.md)). 0 counts them all.
+
+**Tuning:** `bruteForce.threshold`, `bruteForce.window`, `bruteForce.ipv6Prefix`,
+`bruteForce.typoAttempts`;
 also `--threshold` and `--window` on the command line.
 
-**False positives:** several people behind one NAT address mistyping within ten
-minutes (2 in the synthetic corpus). A misconfigured client retrying a wrong
-password.
+**False positives:** none in the corpus. A misconfigured client retrying a wrong
+password; someone who mistypes five times.
 
 **Misses:** attacks slower than the threshold allows (3–4 guesses per 10
 minutes); the password-spray and distributed rules cover the slow variants.
@@ -112,14 +117,20 @@ password against many service accounts.
 `minAttempts` (8). Botnets do this to stay under per-source defences such as
 fail2ban. The finding has no single source IP; its incident is "user <name>".
 
+**Severity:** low while every source is in a network the account already logs in
+from (`newSource.prefixV4` and `.prefixV6` set its size), medium as soon as one
+is not, and high if any of them logs in as that account.
+
 **Tuning:** `distributedBruteForce.minSources`, `.minAttempts`, `.window`,
 `.countInvalidUsers`, `.ignoreUsers`, `.enabled`, and `trustedNetworks`.
 
 **False positives:**
 
 - **A misconfigured internal service**: several CI runners or monitoring hosts
-  with an expired credential failing for the same account (11 of the 11 false
-  positives in the corpus). Trusting internal networks removes them.
+  with an expired credential failing for the same account (11 of the 12 false
+  positives in the corpus). They are low, so not alerts, when the account
+  already logs in from their network (all but 1 in the corpus). Trusting
+  internal networks removes them.
 - **root on an internet-facing server** is guessed by unrelated scanners all
   the time. That is a real distributed attack, but a constant one; with
   `PermitRootLogin no`, add `root` to `ignoreUsers`.
@@ -143,6 +154,12 @@ the payoff of guessing someone else's password. The Docker lab found this false
 positive. If a brute force from the IP covers the login after all, it is
 reported, at high.
 
+**Typos:** one or two failures (`bruteForce.typoAttempts`) before a login as the
+same user make that login low, and then stop counting. Otherwise, once five
+people in an office had mistyped within half an hour, everyone who logged in
+after them would be a high-severity break-in. Failures for anyone who hasn't
+logged in go on counting.
+
 **Aborted connections:** a login after nothing but connections that ended
 before login, with no wrong password logged, is not reported below the
 brute-force threshold. `ssh-copy-id` and Ctrl+C at the password prompt look
@@ -150,7 +167,12 @@ exactly like that.
 
 **Tuning:** `possibleBreach.lookback` (`--lookback`).
 
-**False positives:** typos, by design reported at low: they are context.
+**False positives:** typos, by design reported at low: they are context. None at
+high in the corpus.
+
+**Misses:** someone who gets into several accounts within two tries each is
+reported at low for each. The new-source rule reports the first two of those
+logins at medium.
 
 **ATT&CK:** [T1110.001 Brute Force: Password Guessing](https://attack.mitre.org/techniques/T1110/001/) for the failures, and [T1078.003 Valid Accounts: Local Accounts](https://attack.mitre.org/techniques/T1078/003/) for the login that follows: guessing that ends in a working account.
 
@@ -171,7 +193,10 @@ attacker. Logins from trusted networks build the baseline but are never
 reported. Networks are forgotten after `remember` (90 days) without a login.
 
 **Severity:** medium for password logins, low for key logins (a key can't be
-guessed, so a key login from somewhere new is more often travel).
+guessed, so a key login from somewhere new is more often travel). Also low when
+a user who works from one internal network (RFC 1918 or IPv6 unique local) logs
+in from another: usually a different floor or the VPN, but also what an attacker
+moving between machines looks like.
 
 **Tuning:** `newSource.learning`, `.prefixV4`, `.prefixV6`, `.remember`,
 `.sharedNetworkUsers`, `.enabled`, and `trustedNetworks`.
@@ -179,7 +204,8 @@ guessed, so a key login from somewhere new is more often travel).
 **False positives:** inherent. A user travelling, a new ISP, a new VPN exit, or
 the first few people through a new office NAT all look exactly like stolen
 credentials from the log alone. In the corpus: 20 from travel and 19 from the
-office NAT, against 24 real stolen-credential logins, all caught. This is why
+office NAT, against 24 real stolen-credential logins, all caught. None of the 39
+is more than low, so none is an alert. This is why
 the rule is low or medium and never high on its own; it adds weight to an
 incident rather than being one.
 

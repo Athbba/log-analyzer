@@ -126,7 +126,7 @@ test('new source lookalike: an office network that several colleagues already us
   const people = ['alice', 'bob', 'carol', 'dave', 'erin', 'frank'];
   const baseline = people.map((u, i) => ok(`10.0.${10 + i}.5`, u, i, 'publickey'));
   const office = people.map((u, i) => ok('10.0.2.1', u, DAY + 60 + i * 5, 'password'));
-  assert.deepEqual(run([...baseline, ...office], {}, 'new-source'), ['new-source medium 10.0.2.1', 'new-source medium 10.0.2.1'],
+  assert.deepEqual(run([...baseline, ...office], {}, 'new-source'), ['new-source low 10.0.2.1', 'new-source low 10.0.2.1'],
     'the first two get reported; after that two other users have used it');
   assert.equal(run([...baseline, ...office], { newSource: { sharedNetworkUsers: 0 } }, 'new-source').length, 6, '0 turns this off');
 });
@@ -269,4 +269,38 @@ test('breach: a login that ends an attack does not clear the failures before it'
   // The attacker gets into bob on the second try, after four at others, then goes on to dave.
   const attack = [...ACCOUNTS.slice(5, 9).map((u, i) => fail('198.51.100.7', u, i * 3)), fail('198.51.100.7', 'bob', 12), ok('198.51.100.7', 'bob', 13), ok('198.51.100.7', 'dave', 14)];
   assert.deepEqual(run(attack, {}, 'possible-breach'), Array(2).fill('possible-breach high 198.51.100.7'));
+});
+
+// --- An account's own networks ---
+
+test('distributed lookalike: hosts with an expired credential, in a network the account logs in from', () => {
+  const runners = (minute) => Array.from({ length: 12 }, (_, i) => fail(`10.0.5.${30 + (i % 6)}`, 'deploy', minute + i));
+  assert.deepEqual(run([ok('10.0.5.10', 'deploy', 0, 'publickey'), ...runners(5)], {}, 'distributed-brute-force'), ['distributed-brute-force low deploy']);
+  assert.deepEqual(run([ok('10.0.5.10', 'deploy', 0, 'publickey'), ...runners(5), ok('10.0.5.31', 'deploy', 20)], {}, 'distributed-brute-force'),
+    ['distributed-brute-force high deploy'], 'an attack from inside that gets in is no less serious');
+  assert.deepEqual(run([ok('10.0.5.10', 'alice', 0, 'publickey'), ...runners(5)], {}, 'distributed-brute-force'),
+    ['distributed-brute-force medium deploy'], "someone else's network does not count");
+  assert.deepEqual(run([ok('10.0.5.10', 'deploy', 0, 'publickey'), ...runners(91 * 24 * 60)], {}, 'distributed-brute-force'),
+    ['distributed-brute-force medium deploy'], 'nor one not used for 90 days');
+});
+
+test('distributed: an attack from outside is found although the account logs in elsewhere', () => {
+  const login = ok('10.0.5.10', 'deploy', 0, 'publickey');
+  const inside = Array.from({ length: 8 }, (_, i) => fail(`10.0.5.${30 + i}`, 'deploy', 5 + i));
+  // One source outside is enough, before the finding or after it.
+  for (const minute of [5, 20]) {
+    const events = [login, ...inside, fail('192.0.2.7', 'deploy', minute)].sort((a, b) => a.time - b.time);
+    assert.deepEqual(run(events, {}, 'distributed-brute-force'), ['distributed-brute-force medium deploy'], `at minute ${minute}`);
+  }
+});
+
+test('new source: a password login from another internal network is low, from outside medium', () => {
+  const day = 24 * 60;
+  const from = (home, ip) => run([ok(home, 'bob', 0), ok(ip, 'bob', 2 * day)], {}, 'new-source');
+  for (const [home, ip] of [['10.0.1.5', '10.0.2.1'], ['10.0.1.5', '192.168.4.4'], ['172.16.0.1', '172.31.9.9'], ['fd00:1::5', 'fd00:2::5'], ['::ffff:10.0.1.5', '10.0.2.1']]) {
+    assert.deepEqual(from(home, ip), [`new-source low ${ip}`], `${home} to ${ip}`);
+  }
+  for (const [home, ip] of [['10.0.1.5', '198.51.100.9'], ['10.0.1.5', '172.32.0.1'], ['10.0.1.5', '2001:db8::1'], ['203.0.113.5', '10.0.2.1']]) {
+    assert.deepEqual(from(home, ip), [`new-source medium ${ip}`], `${home} to ${ip}`);
+  }
 });

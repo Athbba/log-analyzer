@@ -17,13 +17,12 @@ What someone watching would be told about: incidents of medium severity or highe
 
 | Settings | Alerts | False | Precision | Attacks | Alerted on |
 |---|---|---|---|---|---|
-| defaults | 152 | 24 | 84% | 183 | 129 (70%) |
+| defaults | 129 | 1 | 99% | 183 | 129 (70%) |
 | internal networks trusted | 128 | 0 | 100% | 183 | 129 (70%) |
 
 False alerts by cause, defaults:
 
-- new-source (medium) on office NAT typos: 14
-- distributed-brute-force (medium) on misconfigured service: 10
+- distributed-brute-force (medium) on misconfigured service: 1
 
 ## Results: defaults
 
