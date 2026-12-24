@@ -97,7 +97,8 @@ at your server uses accounts that exist. `countInvalidUsers: true` counts both.
 from the same source, before a spray is detected, is a typo and is taken back
 out. This is what keeps an office NAT, where several people mistype their
 password in one morning, from looking like a spray. After a spray is detected,
-such a login is the spray succeeding, and makes the finding high.
+such a login is the spray succeeding, and makes the finding high, if it comes
+within `window` of the last guess.
 
 **Tuning:** `passwordSpray.minUsers`, `.window`, `.maxAttemptsPerUser`,
 `.countInvalidUsers`, `.enabled`.
@@ -119,7 +120,8 @@ fail2ban. The finding has no single source IP; its incident is "user <name>".
 
 **Severity:** low while every source is in a network the account already logs in
 from (`newSource.prefixV4` and `.prefixV6` set its size), medium as soon as one
-is not, and high if any of them logs in as that account.
+is not, and high if any of them logs in as that account within `window` plus
+`possibleBreach.lookback` (1½ hours) of the last guess.
 
 **Tuning:** `distributedBruteForce.minSources`, `.minAttempts`, `.window`,
 `.countInvalidUsers`, `.ignoreUsers`, `.enabled`, and `trustedNetworks`.
