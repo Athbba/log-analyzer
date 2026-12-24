@@ -1,0 +1,9 @@
+{
+  "name": "log-analyzer-mutation-tests",
+  "private": true,
+  "description": "Stryker, kept apart from the main development dependencies (docs/adr/0025).",
+  "devDependencies": {
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/tap-runner": "10.1.1"
+  }
+}

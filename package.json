@@ -21,6 +21,7 @@
     "bench": "node --expose-gc scripts/bench.js",
     "eval": "node scripts/eval.js",
     "semgrep": "node scripts/semgrep.js",
+    "mutation": "node tools/mutation/node_modules/@stryker-mutator/core/bin/stryker.js run tools/mutation/stryker.config.json",
     "lab": "node scripts/lab.js run",
     "lab:fixture": "node scripts/lab.js run --out test/fixtures/lab/auth.log"
   },
