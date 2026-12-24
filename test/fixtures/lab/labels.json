@@ -43,9 +43,9 @@
       "scenario": "distributed",
       "subject": "user dave",
       "findings": [
-        "distributed-brute-force:medium"
+        "distributed-brute-force:low"
       ],
-      "notes": "Two guesses at dave from each of five sources, none of which reaches the brute-force threshold."
+      "notes": "Two guesses at dave from each of five sources, none of which reaches the brute-force threshold. Low, not medium: every lab container is on one /24, which dave logs in from too, so to the rule this is an attack from inside his own network."
     }
   ],
   "truth": [

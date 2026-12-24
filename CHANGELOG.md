@@ -15,6 +15,21 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
   reporting them twice, and keeps the networks it learned
   ([ADR-0021](docs/adr/0021-surviving-a-restart.md)).
 - `deploy/log-analyzer.service`: a systemd unit for live mode.
+- The evaluation measures alerts (medium severity or higher, all rules), and
+  break-ins after guessing.
+- `bruteForce.typoAttempts` setting.
+
+### Changed
+
+- Fewer false alerts, 1 instead of 34 on the labelled corpus, with the same
+  attacks alerted on ([ADR-0022](docs/adr/0022-fewer-false-alerts.md)):
+  - Colleagues behind one address who mistype once or twice and then log in no
+    longer add up to a brute force, or to a high-severity possible breach by
+    the next person.
+  - A distributed brute force is low while every source is in a network the
+    account already logs in from.
+  - A password login from another internal network is low for a user who already
+    works from one.
 
 ### Fixed
 

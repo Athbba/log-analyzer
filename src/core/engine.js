@@ -13,6 +13,7 @@
 // log's own clock moves on.
 
 import { Health } from './bounded.js';
+import { KnownNetworks } from './known-networks.js';
 import { resolveOptions } from './options.js';
 import { createAccountChange } from './rules/account-change.js';
 import { createBruteForce } from './rules/brute-force.js';
@@ -35,6 +36,7 @@ import { createUnusualHour } from './rules/unusual-hour.js';
  * @typedef {object} RuleContext
  * @property {ResolvedOptions} options
  * @property {Health} health
+ * @property {KnownNetworks} knownNetworks  Where each user logs in from, up to the event before this one.
  * @property {(finding: Finding) => void} emit  Report a new finding.
  * @property {(finding: Finding) => void} update  Report that a finding changed (same object).
  */
@@ -88,6 +90,7 @@ export const RULES = /** @type {RuleFactory[]} */ ([
 export function createEngine(options = {}, { onFinding, keepFindings = true, rules: factories = RULES } = {}) {
   const resolved = resolveOptions(options);
   const health = new Health();
+  const knownNetworks = new KnownNetworks(resolved, health);
   /** @type {Finding[]} */
   const kept = [];
   /** @type {WeakMap<Finding, { rule: Rule, published: boolean }>} */
@@ -107,6 +110,7 @@ export function createEngine(options = {}, { onFinding, keepFindings = true, rul
     const ctx = {
       options: resolved,
       health,
+      knownNetworks,
       emit(finding) {
         meta.set(finding, { rule: rules[index], published: false });
         if (keepFindings) kept.push(finding);
@@ -129,9 +133,15 @@ export function createEngine(options = {}, { onFinding, keepFindings = true, rul
     if (!jump && jumpVotes > 0) health.drop('engine: unconfirmed forward time jumps');
     jumpVotes = 0;
     if (time > clock) {
-      clock = time;
-      for (const rule of rules) rule.onAdvance?.(clock);
+      advanceTo(time);
     }
+  }
+
+  /** @param {number} time */
+  function advanceTo(time) {
+    clock = time;
+    knownNetworks.advance(clock);
+    for (const rule of rules) rule.onAdvance?.(clock);
   }
 
   /**
@@ -155,6 +165,7 @@ export function createEngine(options = {}, { onFinding, keepFindings = true, rul
     push(event) {
       observe(event.time);
       for (const rule of rules) rule.onEvent(event);
+      if (event.type === 'success') knownNetworks.learn(event.user, knownNetworks.networkOf(event.ip), event.time);
     },
 
     /**
@@ -179,10 +190,7 @@ export function createEngine(options = {}, { onFinding, keepFindings = true, rul
      * @param {number} time
      */
     advance(time) {
-      if (time > clock) {
-        clock = time;
-        for (const rule of rules) rule.onAdvance?.(clock);
-      }
+      if (time > clock) advanceTo(time);
     },
 
     /** Completes changed findings and hands them to `onFinding`. */

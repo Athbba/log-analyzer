@@ -6,15 +6,18 @@ Back to the [README](../README.md). Each rule's tuning and false positives are i
 
 ## Measured quality
 
-On a labelled corpus of 40 synthetic three-day logs (160 attacks, many deliberately below the thresholds, plus benign lookalikes) and on the Docker-lab recording, with default settings ([full results](evaluation.md), regenerated and checked by CI):
+On a labelled corpus of 40 synthetic three-day logs (183 attacks, many deliberately below the thresholds, plus benign lookalikes) and on the Docker-lab recording, with default settings ([full results](evaluation.md), regenerated and checked by CI):
 
 | Rule | Recall | Precision | Where it misses / what trips it |
 |---|---|---|---|
-| Brute force | 89% | 95% | misses 3–4 guesses; trips on several typos behind one NAT |
+| Brute force | 89% | 100% | misses 3–4 guesses |
 | Password spray | 69% | 100% | misses sprays of 3–5 accounts (below the default of 6) |
-| Distributed brute force | 56% | 62% | misses 2–3 sources; trips on a misconfigured internal service (100% precision once internal networks are trusted) |
-| New source | 100% | 38% | trips on travel and on the first users through an office NAT; inherent, hence never high |
+| Distributed brute force | 59% | 61% | misses 2–3 sources; trips on a misconfigured internal service, mostly at low severity (100% precision once internal networks are trusted) |
+| Possible breach (high) | 96% | 100% | misses a break-in whose lines were wiped |
+| New source | 100% | 50% | trips on travel and on the first users through an office NAT; inherent, hence never high, and low in all of these cases |
 | Log tampering | 96% | 76% | misses holes shorter than 2 hours; trips on maintenance downtime |
+
+Someone alerted on medium and high incidents, as with `--discord`, gets 129 alerts for these 40 logs, 1 of them false ([ADR-0022](adr/0022-fewer-false-alerts.md) has how it got down from 34).
 
 On the lab recording every labelled attack is caught with no false positives. The corpus was written by the same person as the rules, so it can only contain cases that were thought of: these numbers show where the thresholds sit, not how the tool will do on real traffic.
 
@@ -30,7 +33,7 @@ The rule uses a sliding window rather than a total for the whole file. With a to
 
 ### Possible breach
 
-For every successful login, the rule counts failed logins from the same IP in the previous 30 minutes. The severity split is what makes this rule useful. One failure a few seconds before a login is almost always a typo, as with bob in the sample, so it is low. Five or more, or a login during a brute force from that IP, is how a successful password-guessing attack looks, so it is high.
+For every successful login, the rule counts failed logins from the same IP in the previous 30 minutes. The severity split is what makes this rule useful. One failure a few seconds before a login is almost always a typo, as with bob in the sample, so it is low, and it no longer counts against whoever logs in next from the same office address. Five or more, or a login during a brute force from that IP, is how a successful password-guessing attack looks, so it is high.
 
 ### Unusual hour
 

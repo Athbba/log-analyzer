@@ -111,6 +111,12 @@ having looked, or having missed the attack.
 - [x] `--state`: carry on after a restart, through rotation, with learned networks ([ADR-0021](docs/adr/0021-surviving-a-restart.md)). *Check: restarting at 7 sets of points in the sample log gives the incidents of an uninterrupted run; rename, copytruncate, gzip and lost positions on real files; SIGTERM and SIGKILL through the CLI.*
 - [x] systemd unit. *Check: `systemd-analyze verify`.*
 
+## Fewer false alarms (`claude/fewer-false-alarms`)
+
+- [x] False alerts measured over all rules, by cause. *Check: `npm run eval`; 34 of 162 alerts false before.*
+- [x] Typos behind one address, expired credentials on internal hosts, moves between internal networks ([ADR-0022](docs/adr/0022-fewer-false-alerts.md)). *Check: 1 of 129 alerts false, the same 129 attacks alerted on, no rule's recall lower; 17 planted bugs caught.*
+- [ ] Precision on public SSH logs, not kept in the repository.
+
 ## Deferred
 
 - [ ] Dashboard sorting, pagination past the caps, exports, a per-source page, run comparison, a manual theme switch. *Check: each its own tested change.*
