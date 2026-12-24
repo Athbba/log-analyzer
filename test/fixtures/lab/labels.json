@@ -64,7 +64,7 @@
       "id": "break-in",
       "kind": "brute force then break-in",
       "primary": "brute-force",
-      "accept": [],
+      "accept": ["possible-breach"],
       "key": "172.30.0.77",
       "from": "2026-10-17T10:46:37",
       "to": "2026-10-17T10:47:11"

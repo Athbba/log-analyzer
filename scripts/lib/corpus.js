@@ -115,7 +115,8 @@ export function generateDataset(seed) {
   let nextPid = 1200;
   /** @param {number} at @param {string} proc @param {number | null} pid @param {string} msg */
   const emit = (at, proc, pid, msg) => entries.push({ at, proc, pid, msg });
-  const port = () => r.int(32768, 60999);
+  let portRandom = r;
+  const port = () => portRandom.int(32768, 60999);
   /** @type {Truth[]} */
   const truth = [];
   /** @type {Benign[]} */
@@ -281,6 +282,23 @@ export function generateDataset(seed) {
     session(ip, user, at, USERS[/** @type {keyof typeof USERS} */ (user)].method === 'password' ? 'password' : 'publickey', 30);
     truth.push({ id: `stolen-${user}`, kind: 'stolen credentials', primary: 'new-source', accept: ['unusual-hour'], key: `${user} ${ip}`, from: wall(at), to: wall(at), params: {} });
   }
+
+  // Added later, with its own random numbers so the scenarios above stay as they were.
+  const r2 = portRandom = prng(seed * 104_729 + 7);
+  if (r2.chance(0.6)) {
+    // A break-in: guesses at one to four accounts, then the right password for
+    // one of them. Some are too slow for the brute-force rule.
+    const ip = `203.0.113.${r2.int(10, 90)}`; // not the block the travelling users are in
+    const accounts = r2.sample(['bob', 'erin', 'backup', 'root'], r2.int(1, 4));
+    const attempts = r2.int(5, 20);
+    const gap = r2.int(10, 240) * 1000;
+    const from = START + r2.int(1, 2) * DAY + r2.int(0, 21) * HOUR + r2.int(0, 59) * MIN;
+    for (let k = 0; k < attempts; k++) failure(ip, accounts[k % accounts.length], from + k * gap);
+    const to = from + attempts * gap;
+    session(ip, r2.pick(accounts), to, 'password', 30);
+    truth.push({ id: `breakin-${ip}`, kind: 'break-in after guessing', primary: 'possible-breach', accept: ['brute-force', 'password-spray', 'distributed-brute-force', 'new-source', 'unusual-hour'], key: ip, from: wall(from), to: wall(to), params: { attempts, accounts: accounts.length, gapSeconds: gap / 1000 } });
+  }
+  portRandom = r;
 
   // Tampering happens last, to the log as written.
   if (r.chance(0.35)) {

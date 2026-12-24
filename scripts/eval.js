@@ -28,7 +28,7 @@ const OUT = fileURLToPath(new URL('../docs/evaluation.md', import.meta.url));
 const LAB_LOG = fileURLToPath(new URL('../test/fixtures/lab/auth.log', import.meta.url));
 const LAB_LABELS = fileURLToPath(new URL('../test/fixtures/lab/labels.json', import.meta.url));
 const CORPUS_SIZE = 40;
-const RULES = ['brute-force', 'password-spray', 'distributed-brute-force', 'new-source', 'log-tampering'];
+const RULES = ['brute-force', 'password-spray', 'distributed-brute-force', 'possible-breach', 'new-source', 'log-tampering'];
 const MIN = 60_000;
 
 /** @type {{ name: string, options: AnalyzerOptions, note: string }[]} */
@@ -84,10 +84,10 @@ function labDataset() {
  * @param {Dataset} dataset
  * @param {AnalyzerOptions} options
  */
-async function findingsOf(dataset, options) {
+async function incidentsOf(dataset, options) {
   const text = `${dataset.lines.join('\n')}\n`;
   const { incidents } = await analyzeStream(Readable.from([text]), { options, year: dataset.year, now: Date.UTC(2026, 11, 31) });
-  return incidents.flatMap((i) => i.findings);
+  return incidents;
 }
 
 /**
@@ -101,28 +101,52 @@ async function evaluate(datasets, options) {
   const falsePositives = new Map();
   /** @type {{ truth: Truth, caught: boolean }[]} */
   const outcomes = [];
+  const alerts = { sent: 0, wrong: 0, alerted: 0, causes: /** @type {Map<string, number>} */ (new Map()) };
   for (const dataset of datasets) {
-    const findings = await findingsOf(dataset, options);
+    const incidents = await incidentsOf(dataset, options);
+    const findings = incidents.flatMap((i) => i.findings);
+    const alerting = incidents.filter((i) => i.severity !== 'low');
+    alerts.sent += alerting.length;
+    for (const { severity, findings: list } of alerting) {
+      if (list.some((f) => dataset.truth.some((t) => matches(f, t)))) continue;
+      alerts.wrong++;
+      const f = /** @type {Finding} */ (list.find((x) => x.severity === severity));
+      count(alerts.causes, `${f.rule} (${severity}) on ${causeOf(f, dataset)}`);
+    }
+    for (const t of dataset.truth) if (alerting.some((i) => i.findings.some((f) => matches(f, t)))) alerts.alerted++;
+
     for (const f of findings) {
-      if (!(f.rule in perRule)) continue;
+      // A low possible breach is a typo by design: context, not a claim of an attack.
+      if (!(f.rule in perRule) || (f.rule === 'possible-breach' && f.severity === 'low')) continue;
       if (dataset.truth.some((t) => (t.primary === f.rule || t.accept.includes(f.rule)) && matches(f, t))) {
         perRule[f.rule].tp++;
       } else {
         perRule[f.rule].fp++;
-        const cause = dataset.benign.find((b) => matches(f, b))?.kind ?? 'other';
-        const label = `${f.rule} on ${cause}`;
-        falsePositives.set(label, (falsePositives.get(label) ?? 0) + 1);
+        count(falsePositives, `${f.rule} on ${causeOf(f, dataset)}`);
       }
     }
     for (const t of dataset.truth) {
-      const caught = findings.some((f) => f.rule === t.primary && matches(f, t));
+      const caught = findings.some((f) => f.rule === t.primary && !(f.rule === 'possible-breach' && f.severity === 'low') && matches(f, t));
       perRule[t.primary].items++;
       if (caught) perRule[t.primary].detected++;
       outcomes.push({ truth: t, caught });
     }
   }
-  return { perRule, falsePositives, outcomes };
+  return { perRule, falsePositives, outcomes, alerts };
 }
+
+/**
+ * The benign lookalike a finding matches, if any.
+ * @param {Finding} f
+ * @param {Dataset} dataset
+ */
+const causeOf = (f, dataset) => dataset.benign.find((b) => matches(f, b))?.kind ?? 'other';
+
+/** @param {Map<string, number>} counts @param {string} key */
+const count = (counts, key) => counts.set(key, (counts.get(key) ?? 0) + 1);
+
+/** @param {Map<string, number>} counts */
+const listed = (counts) => [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([cause, n]) => `- ${cause}: ${n}`);
 
 /** @param {number} a @param {number} b */
 const pct = (a, b) => (b === 0 ? 'n/a' : `${Math.round((100 * a) / b)}%`);
@@ -158,10 +182,23 @@ async function main() {
     `- **Synthetic corpus:** ${CORPUS_SIZE} seeded datasets of three days each (${corpusLines.toLocaleString('en-US')} lines, ${corpusItems} labelled attacks; half classic syslog, half RFC 3339 across the end of DST). Attack sizes are random and **deliberately straddle the default thresholds**, so recall below 100% is expected and shows where the thresholds sit. Each dataset also contains benign lookalikes: office NAT typos, roaming users, a misconfigured internal service, travelling users, maintenance downtime, NTP clock steps, and DST. See [scripts/lib/corpus.js](../scripts/lib/corpus.js).`,
     `- **Docker lab:** the recorded run in [test/fixtures/lab/](../test/fixtures/lab/), written by real OpenSSH 10, sudo and rsyslog (${lab.truth.length} labelled attacks).`,
     '',
-    'A finding counts as a true positive if it matches a malicious item its rule is meant or allowed to catch: the same subject (IP or IPv6 /64, user, or the log), and a span overlapping the time of the item, from 10 minutes before it to an hour after. Recall counts each item once, under the rule meant to catch it. Every other finding of these rules is a false positive. Possible breach, unusual hour and account change are context rules with no separate ground truth here; their behaviour is covered by the sample log, the lab, and the tests.',
+    'A finding counts as a true positive if it matches a malicious item its rule is meant or allowed to catch: the same subject (IP or IPv6 /64, user, or the log), and a span overlapping the time of the item, from 10 minutes before it to an hour after. Recall counts each item once, under the rule meant to catch it. Every other finding of these rules is a false positive. Possible breach counts only when high: a low one is a typo by design. Unusual hour and account change are context rules with no separate ground truth here; their behaviour is covered by the sample log, the lab, and the tests.',
     '',
     '**Read these numbers for what they are.** The synthetic data was written alongside the rules, by the same author, so it can only test the cases that were thought of. Real traffic will be messier. The value of the corpus is in the trade-offs it makes visible: which attacks fall below the thresholds, and which benign patterns trip the rules.',
   ];
+
+  out.push(
+    '', '## Alerts (synthetic corpus)', '',
+    'What someone watching would be told about: incidents of medium severity or higher, from **all** rules, which is what `--discord` sends by default. An alert is false if none of its findings matches an attack. Attacks are not all alerted on: some are below the thresholds, and a stolen SSH key used from a new network is reported, but only at low severity.',
+    '', '| Settings | Alerts | False | Precision | Attacks | Alerted on |', '|---|---|---|---|---|---|',
+  );
+  const alertCauses = [];
+  for (const config of CONFIGS) {
+    const { alerts, outcomes } = await evaluate(corpus, config.options);
+    out.push(`| ${config.name} | ${alerts.sent} | ${alerts.wrong} | ${pct(alerts.sent - alerts.wrong, alerts.sent)} | ${outcomes.length} | ${alerts.alerted} (${pct(alerts.alerted, outcomes.length)}) |`);
+    if (alerts.causes.size > 0) alertCauses.push('', `False alerts by cause, ${config.name}:`, '', ...listed(alerts.causes));
+  }
+  out.push(...alertCauses);
 
   for (const config of CONFIGS) {
     out.push('', `## Results: ${config.name}`, '', `Settings: ${config.note}.`, '');
@@ -175,7 +212,7 @@ async function main() {
       }
       if (falsePositives.size > 0) {
         out.push('', 'False positives by cause:', '');
-        for (const [cause, n] of [...falsePositives].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) out.push(`- ${cause}: ${n}`);
+        out.push(...listed(falsePositives));
       }
       out.push('');
     }
