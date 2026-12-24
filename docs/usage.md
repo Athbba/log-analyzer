@@ -28,6 +28,9 @@ Options:
   --state <file>      With --follow, remember the position and what was learned in this file, and
                       carry on from there after a restart (--from-start then only applies the first time)
   --discord           Send alerts to the Discord webhook in DISCORD_WEBHOOK_URL (or .env)
+  --db <file>         Also store the lines, events, incidents and findings in this SQLite file
+  --db-keep <time>    Remove data older than this from the database, e.g. 90d (default: keep all)
+  --db-max-size <n>   Remove the oldest data when it gets larger, e.g. 500MB, 2GB (default: no limit)
   --config <file>     Settings file (default log-analyzer.config.json, if it exists)
   --print-config      Print the effective settings as a config file and exit
   --threshold <n>     Failed logins from one IP that count as brute force (default 5)
@@ -134,6 +137,14 @@ The tool reads it with Node's own `.env` support and never prints it. Thresholds
 ```sh
 node bin/analyze.js samples/auth.log --db runs.db
 ```
+
+The database keeps everything unless told otherwise. For live mode, set a limit, or a long attack can fill the disk:
+
+```sh
+sudo node bin/analyze.js --follow --db /var/lib/log-analyzer/runs.db --db-keep 90d --db-max-size 2GB /var/log/auth.log
+```
+
+`--db-keep` removes reports made longer ago, and lines and closed incidents of live runs that are older. `--db-max-size` removes the oldest data first, raw lines before incidents; the file can exceed it by a few megabytes. The dashboard says when lines were removed. In the config file they are `storage.keep` and `storage.maxSize` ([ADR-0024](adr/0024-limits-on-the-database.md)).
 
 Two rules, brute force and unusual hour, are also written in SQL (`src/io/sql-rules.js`). They are a second, independent implementation. Tests require them to produce exactly the findings of the JavaScript rules on the sample, the lab recording, 29 corpus logs, and 300 random event streams. The one exception is logs with spliced lines, which the tampering rule reports: there the streaming engine follows file order while SQL orders by time ([ADR-0015](adr/0015-sqlite-storage.md)).
 ### Dashboard

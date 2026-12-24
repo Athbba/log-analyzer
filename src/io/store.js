@@ -11,6 +11,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { withAttack } from '../core/attack.js';
 import { sourceOf } from '../core/net.js';
+import { createRetention } from './retention.js';
 
 /** @typedef {import('../types.js').AuthEvent} AuthEvent */
 /** @typedef {import('../types.js').Finding} Finding */
@@ -88,11 +89,16 @@ const BATCH = 5000;
 
 /**
  * @param {string} path  A file, or ":memory:".
- * @param {{ readOnly?: boolean }} [options]
+ * @param {object} [options]
+ * @param {boolean} [options.readOnly]
+ * @param {import('./retention.js').StorageLimits} [options.limits]  Applied now, and as data is written.
+ * @param {() => number} [options.now]  Real time, ms.
  */
-export function openStore(path, { readOnly = false } = {}) {
+export function openStore(path, { readOnly = false, limits = {}, now = Date.now } = {}) {
   const db = new DatabaseSync(path, { readOnly, enableForeignKeyConstraints: true });
   try {
+    // Live mode and a nightly report may write to the same database.
+    db.exec('PRAGMA busy_timeout = 5000');
     if (!readOnly) {
       db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
       migrate(db);
@@ -117,13 +123,24 @@ export function openStore(path, { readOnly = false } = {}) {
   /** @type {WeakMap<Finding, number>} */
   const findingIds = new WeakMap();
 
+  const retention = createRetention(db, limits, inTransaction);
   const begin = () => {
     if (pending === 0) db.exec('BEGIN');
   };
   const flush = () => {
     if (pending > 0) db.exec('COMMIT');
     pending = 0;
+    retention.apply(now());
   };
+  if (!readOnly) {
+    try {
+      retention.apply(now());
+      retention.compact();
+    } catch (err) {
+      db.close();
+      throw err;
+    }
+  }
 
   return {
     db,
@@ -188,6 +205,15 @@ export function openStore(path, { readOnly = false } = {}) {
 
     flush,
 
+    /** Applies the limits now, rather than at the next hourly look. */
+    prune() {
+      flush();
+      retention.apply(now(), true);
+    },
+
+    /** What the limits have removed since the database was opened. */
+    removed: retention.removed,
+
     /**
      * Stores a finished report's incidents and findings.
      * @param {number} run
@@ -240,7 +266,10 @@ export function openStore(path, { readOnly = false } = {}) {
      */
     finishRun(run, stats) {
       flush();
-      db.prepare('UPDATE runs SET finished_at = ?, stats = ? WHERE id = ?').run(new Date().toISOString(), JSON.stringify(stats), run);
+      const { removedLines } = /** @type {{ removedLines: number | null }} */ (
+        db.prepare("SELECT json_extract(stats, '$.removedLines') AS removedLines FROM runs WHERE id = ?").get(run));
+      db.prepare('UPDATE runs SET finished_at = ?, stats = ? WHERE id = ?')
+        .run(new Date().toISOString(), JSON.stringify({ ...stats, ...(removedLines && { removedLines }) }), run);
     },
 
     /**

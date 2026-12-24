@@ -18,12 +18,14 @@ import { parseCidr } from './net.js';
  * @typedef {object} ShellSettings
  * @property {{ minSeverity: Severity, burst: number, perMinute: number }} discord
  * @property {{ idleMs: number, pollMs: number }} live
+ * @property {{ keepMs: number | null, maxBytes: number | null }} storage
  */
 
 /** @type {ShellSettings} */
 export const SHELL_DEFAULTS = {
   discord: { minSeverity: 'medium', burst: 5, perMinute: 20 },
   live: { idleMs: 24 * 3_600_000, pollMs: 1000 },
+  storage: { keepMs: null, maxBytes: null },
 };
 
 const UNITS = /** @type {Record<string, number>} */ ({ s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 });
@@ -46,6 +48,26 @@ export function formatDuration(ms) {
   for (const unit of ['d', 'h', 'm']) if (ms % UNITS[unit] === 0) return `${ms / UNITS[unit]}${unit}`;
   return `${Math.round(ms / 1000)}s`;
 }
+
+const MB = 1 << 20;
+
+/** The least that limits on the database may be: an hour's typo shouldn't empty it. */
+export const MIN_KEEP_MS = UNITS.d;
+const MIN_SIZE_MB = 10;
+
+/**
+ * "500MB", "2GB" → bytes, or null if it isn't a size of at least 10MB.
+ * @param {unknown} text
+ */
+export function parseSize(text) {
+  const m = typeof text === 'string' ? /^(\d{1,6})(MB|GB)$/.exec(text) : null;
+  if (!m) return null;
+  const megabytes = Number(m[1]) * (m[2] === 'GB' ? 1024 : 1);
+  return megabytes >= MIN_SIZE_MB ? megabytes * MB : null;
+}
+
+/** @param {number} bytes */
+const formatSize = (bytes) => (bytes % (1024 * MB) === 0 ? `${bytes / (1024 * MB)}GB` : `${Math.round(bytes / MB)}MB`);
 
 /**
  * "1-5" → [1, 5]; the end hour is excluded and may be 24.
@@ -74,6 +96,17 @@ const bool = (v) => (typeof v === 'boolean' ? { ok: true, value: v } : { ok: fal
 const duration = (v) => {
   const ms = parseDuration(v);
   return ms === null ? { ok: false, expected: 'a duration like "90s", "10m", "1h" or "7d"' } : { ok: true, value: ms };
+};
+/** @type {Check} */
+const keep = (v) => {
+  const ms = parseDuration(v);
+  if (v === null || (ms !== null && ms >= MIN_KEEP_MS)) return { ok: true, value: ms };
+  return { ok: false, expected: 'at least one day, like "90d", or null to keep everything' };
+};
+/** @type {Check} */
+const size = (v) => {
+  const bytes = parseSize(v);
+  return v === null || bytes !== null ? { ok: true, value: bytes } : { ok: false, expected: 'a size of at least 10MB, like "500MB" or "2GB", or null for no limit' };
 };
 /** @type {Check} */
 const hours = (v) => {
@@ -148,6 +181,10 @@ const SPEC = {
   live: {
     incidentIdle: [duration, 'shell.live.idleMs'],
     poll: [duration, 'shell.live.pollMs'],
+  },
+  storage: {
+    keep: [keep, 'shell.storage.keepMs'],
+    maxSize: [size, 'shell.storage.maxBytes'],
   },
   limits: {
     maxKeys: [int(1), 'limits.maxKeys'],
@@ -248,6 +285,10 @@ export function toConfig(o, shell = SHELL_DEFAULTS) {
     trustedNetworks: o.trustedNetworks,
     discord: { ...shell.discord },
     live: { incidentIdle: formatDuration(shell.live.idleMs), poll: formatDuration(shell.live.pollMs) },
+    storage: {
+      keep: shell.storage.keepMs === null ? null : formatDuration(shell.storage.keepMs),
+      maxSize: shell.storage.maxBytes === null ? null : formatSize(shell.storage.maxBytes),
+    },
     limits: {
       maxKeys: o.limits.maxKeys, maxEntriesPerKey: o.limits.maxEntriesPerKey,
       maxUsersPerFinding: o.limits.maxUsersPerFinding, memory: formatDuration(o.limits.memoryMs),

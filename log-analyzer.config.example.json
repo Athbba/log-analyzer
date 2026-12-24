@@ -58,6 +58,10 @@
     "incidentIdle": "1d",
     "poll": "1s"
   },
+  "storage": {
+    "keep": null,
+    "maxSize": null
+  },
   "limits": {
     "maxKeys": 100000,
     "maxEntriesPerKey": 5000,

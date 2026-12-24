@@ -19,6 +19,8 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
   ([ADR-0023](docs/adr/0023-reading-the-systemd-journal.md)).
 - Several files in one run, such as `/var/log/auth.log*`: put in order of time
   and read as one log.
+- `--db-keep` and `--db-max-size`: remove old data from the database, by age and
+  by size ([ADR-0024](docs/adr/0024-limits-on-the-database.md)).
 - `--follow` says so when the log doesn't exist yet.
 - `deploy/log-analyzer.service`: a systemd unit for live mode.
 - The evaluation measures alerts (medium severity or higher, all rules), and
