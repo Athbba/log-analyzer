@@ -11,6 +11,7 @@ Requires Node.js 22.13 or later (24 recommended).
 node bin/analyze.js samples/auth.log            # terminal report
 node bin/analyze.js samples/auth.log --json     # machine-readable output
 sudo cat /var/log/auth.log | node bin/analyze.js -   # read from stdin
+sudo node bin/analyze.js /var/log/auth.log.2.gz      # rotated logs, gzipped or not
 sudo node bin/analyze.js --follow /var/log/auth.log  # watch live, report incidents as they happen
 npm test                                        # run the tests
 npm run generate-sample                         # rebuild samples/auth.log
@@ -33,7 +34,7 @@ Options:
   -h, --help          Show this help
 ```
 
-The exit status is 0 if nothing high-severity was found, 1 if something was, and 2 for bad arguments, a bad config file, or an unreadable log, so the tool can gate a cron job or CI step.
+The exit status is 0 if nothing high-severity was found, 1 if something was, and 2 for bad arguments, a bad config file, or a log that can't be read, so the tool can gate a cron job or CI step. A log with content but no line in a recognized format counts as unreadable; an empty one doesn't, since logrotate leaves those behind.
 
 ### Configuration
 
@@ -115,9 +116,11 @@ in full but only 500 are displayed; the chart shows at most 40 priority incident
 - Classic syslog timestamps (`Sep  7 03:39:12`). These have no year. The first line takes `--year`, or else the most recent year that doesn't put it in the future. Each later line takes whichever year puts it closest to the line before, so New Year works in both directions: Dec 31 → Jan 1 moves to the next year, and a late Dec 31 line arriving after Jan 1 stays in the old one.
 - RFC 3339 timestamps (`2026-09-07T03:39:12.123456+00:00`), used by newer Debian and Ubuntu. The offset is ignored so times stay on the server clock.
 - `sshd`, and the `sshd-session` and `sshd-auth` processes used by OpenSSH 9.8 and later.
+- Servers that only accept keys. sshd's default log level has no `Failed …` line for a rejected key there, so connections that end before login are counted instead, once each ([ADR-0019](adr/0019-connections-that-end-before-login.md)).
 - IPv6 addresses, Windows (CRLF) line endings, and input from stdin.
 - **Spoofed usernames.** Usernames come from the attacker and can contain text like `from 10.0.0.1 port 22`. The parser always takes the *last* `from … port …` on the line, which sshd itself writes.
-- Lines in no recognized format are counted and reported, not treated as errors.
+- **Gzipped logs**, from a file or stdin (not with `--follow`). They are recognized by their content, not their name. A cut-off gzip file is an error rather than a report on its first part.
+- Lines in no recognized format are counted and reported, not treated as errors, unless no line at all is recognized. A clean report on a log with skipped lines says "No suspicious activity found in the lines that could be read."
 - **Hostile input.** Lines over 8 KiB are skipped and counted rather than buffered; sshd's own lines are far shorter. Every log-derived field in the terminal report is escaped, so a forged line can't send terminal escape sequences, fake extra report lines with newlines, or reorder text with Unicode bidi overrides. Adversarial lines of 7–8 KB parse in well under 5 ms each, and a test enforces that.
 
 ## The full report for the sample log
@@ -128,7 +131,7 @@ attacks hidden among normal traffic (see [how it works](how-it-works.md#sample-d
 ```text
 SSH auth log analysis: samples/auth.log
 1,316 lines, 2026-09-07 00:17:01 to 2026-09-10 23:17:02
-116 failed logins, 44 successful logins
+138 failed logins, 44 successful logins
 
 Rules:
   brute force      5+ failed logins from one IP within 10m

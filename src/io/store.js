@@ -241,6 +241,16 @@ export function openStore(path, { readOnly = false } = {}) {
       db.prepare('UPDATE runs SET finished_at = ?, stats = ? WHERE id = ?').run(new Date().toISOString(), JSON.stringify(stats), run);
     },
 
+    /**
+     * Removes a run whose input turned out to be unreadable: with no incidents
+     * stored, it would look like a clean one.
+     * @param {number} run
+     */
+    discardRun(run) {
+      flush();
+      db.prepare('DELETE FROM runs WHERE id = ?').run(run); // its lines and events cascade
+    },
+
     close() {
       flush();
       db.close();

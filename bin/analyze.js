@@ -15,6 +15,7 @@ import { DEFAULTS } from '../src/detectors.js';
 import { analyzeStream } from '../src/io/analyze-stream.js';
 import { errorMessage, fail } from '../src/io/cli.js';
 import { ConfigError, DEFAULT_CONFIG_PATH, loadConfig } from '../src/io/config.js';
+import { gunzipIfNeeded } from '../src/io/gunzip.js';
 import { startLive } from '../src/io/live.js';
 import { createDiscordSink } from '../src/io/sinks/discord.js';
 import { createJsonLinesSink, createTerminalSink } from '../src/io/sinks/terminal.js';
@@ -30,7 +31,7 @@ const USAGE = `Usage: node bin/analyze.js [options] <auth.log | ->
 Finds SSH brute force, password spraying, distributed attacks on one account,
 logins that follow failed attempts, logins from new networks or at unusual
 hours, new or newly-admin accounts, and signs of log tampering. Pass - to read
-the log from stdin.
+the log from stdin. Gzipped logs (auth.log.2.gz) are read too.
 
 Options:
   --json              Print the results as JSON (with --follow: one JSON object per line)
@@ -215,16 +216,28 @@ async function follow(path, alerts) {
  */
 async function analyzeOnce(path, alerts) {
   let analysis;
-  const stored = beginStoredRun('file', path === '-' ? 'stdin' : path);
+  const name = path === '-' ? 'stdin' : path;
+  const stored = beginStoredRun('file', name);
+  /** @param {string} message @returns {never} */
+  const abandon = (message) => {
+    if (store && stored) {
+      store.discardRun(stored.run);
+      store.close();
+    }
+    return fail(message);
+  };
   try {
     analysis = await analyzeStream(await openInput(path), { options, year, tap: stored?.tap });
   } catch (err) {
-    fail(`can't read ${path}: ${errorMessage(err)}`);
+    return abandon(`can't read ${path}: ${errorMessage(err)}`);
+  }
+  if (analysis.unreadable) {
+    abandon(`can't analyze ${name}: no line is in a recognized syslog format (is it an auth.log, plain or gzipped?)`);
   }
   const { stats, incidents, health } = analysis;
   if (store && stored) store.saveIncidents(stored.run, incidents);
   finishStoredRun(stored, { stats, health });
-  const result = { source: path === '-' ? 'stdin' : path, stats, options: analysis.options, incidents, health };
+  const result = { source: name, stats, options: analysis.options, incidents, health };
   process.stdout.write(values.json
     ? formatJson(result)
     : formatText(result, { color: useColor() }));
@@ -280,10 +293,10 @@ function readArgs() {
 
 /** @param {string} path */
 async function openInput(path) {
-  if (path === '-') return process.stdin;
+  if (path === '-') return gunzipIfNeeded(process.stdin);
   // Opening first makes a missing file fail here, with a clear message.
   const file = await open(path);
-  return file.createReadStream();
+  return gunzipIfNeeded(file.createReadStream());
 }
 
 /**
