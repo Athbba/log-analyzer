@@ -19,6 +19,7 @@ import { createAccountChange } from './rules/account-change.js';
 import { createBruteForce } from './rules/brute-force.js';
 import { createDistributedBruteForce } from './rules/distributed-brute-force.js';
 import { createLogTampering } from './rules/log-tampering.js';
+import { createNewKey } from './rules/new-key.js';
 import { createNewSource } from './rules/new-source.js';
 import { createPasswordSpray } from './rules/password-spray.js';
 import { createPossibleBreach } from './rules/possible-breach.js';
@@ -68,9 +69,12 @@ const JUMP_CONFIRMATIONS = 3;
 /** The four rules of v0.1.0, which test/reference/ reimplements in batch form. */
 export const ORIGINAL_RULES = /** @type {RuleFactory[]} */ ([createBruteForce, createPossibleBreach, createUnusualHour, createAccountChange]);
 
-/** All rules, in the order they see each event. */
+/**
+ * All rules, in the order they see each event. New-key comes first: it asks
+ * about break-ins before a login, not whether the login itself is one.
+ */
 export const RULES = /** @type {RuleFactory[]} */ ([
-  ...ORIGINAL_RULES, createPasswordSpray, createDistributedBruteForce, createNewSource, createLogTampering,
+  createNewKey, ...ORIGINAL_RULES, createPasswordSpray, createDistributedBruteForce, createNewSource, createLogTampering,
 ]);
 
 /**

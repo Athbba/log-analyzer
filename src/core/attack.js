@@ -16,6 +16,7 @@ export const TECHNIQUES = /** @type {const} */ ({
   'T1078.003': { name: 'Valid Accounts: Local Accounts', tactics: ['Stealth', 'Persistence', 'Privilege Escalation', 'Initial Access'] },
   'T1021.004': { name: 'Remote Services: SSH', tactics: ['Lateral Movement'] },
   'T1136.001': { name: 'Create Account: Local Account', tactics: ['Persistence'] },
+  'T1098.004': { name: 'Account Manipulation: SSH Authorized Keys', tactics: ['Persistence', 'Privilege Escalation'] },
   'T1098.007': { name: 'Account Manipulation: Additional Local or Domain Groups', tactics: ['Persistence', 'Privilege Escalation'] },
   'T1685.006': { name: 'Disable or Modify Tools: Clear Linux or Mac System Logs', tactics: ['Defense Impairment'] },
 });
@@ -31,6 +32,7 @@ const BY_RULE = {
   'password-spray': ['T1110.003'],
   'distributed-brute-force': ['T1110.001'],
   'new-source': ['T1078.003', 'T1021.004'],
+  'new-key': ['T1098.004', 'T1078.003'],
   'log-tampering': ['T1685.006'],
 };
 

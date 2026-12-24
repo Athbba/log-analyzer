@@ -358,6 +358,7 @@ function evidenceSource(f) {
     case 'possible-breach':
       return on("e.ip = ? AND e.type IN ('failure', 'success') AND e.time BETWEEN ? AND ?", f.ip, f.firstFailure, f.time);
     case 'new-source':
+    case 'new-key':
     case 'unusual-hour':
       return on("e.type = 'success' AND e.ip = ? AND e.user = ? AND e.time = ?", f.ip, f.user, f.time);
     case 'account-change':

@@ -26,6 +26,7 @@ const SAMPLES = {
   'password-spray': { ...base, rule: 'password-spray' },
   'distributed-brute-force': { ...base, ip: null, rule: 'distributed-brute-force' },
   'new-source': { ...base, rule: 'new-source' },
+  'new-key': { ...base, rule: 'new-key' },
   'log-tampering': { ...base, ip: null, rule: 'log-tampering' },
 };
 const change = (/** @type {boolean} */ created, /** @type {string[]} */ privilegedGroups) =>
@@ -40,6 +41,7 @@ test('each rule maps to the ATT&CK techniques it detects', () => {
   assert.deepEqual(ids(SAMPLES['password-spray']), ['T1110.003']);
   assert.deepEqual(ids(SAMPLES['distributed-brute-force']), ['T1110.001']);
   assert.deepEqual(ids(SAMPLES['new-source']), ['T1078.003', 'T1021.004']);
+  assert.deepEqual(ids(SAMPLES['new-key']), ['T1098.004', 'T1078.003']);
   assert.deepEqual(ids(SAMPLES['log-tampering']), ['T1685.006']);
 });
 

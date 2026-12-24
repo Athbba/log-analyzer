@@ -28,6 +28,7 @@ export const LABELS = {
   'password-spray': 'password spray',
   'distributed-brute-force': 'distributed',
   'new-source': 'new source',
+  'new-key': 'new key',
   'log-tampering': 'log tampering',
 };
 /** @type {Record<Severity, 'red' | 'yellow' | 'cyan'>} */
@@ -154,7 +155,7 @@ function ruleSummary(options) {
     `  unusual hour     a login between ${pad2(from)}:00 and ${pad2((to + 23) % 24)}:59`,
     `  account change   a new user, or a user added to ${options.adminGroups.join('/')}; high if made from an IP that broke in`,
   ];
-  const { spray, distributed, newSource, tampering } = options;
+  const { spray, distributed, newSource, newKey, tampering } = options;
   if (spray.enabled) {
     lines.push(`  password spray   ${spray.minUsers}+ real accounts from one source within ${duration(spray.windowMs)}, at most ${spray.maxAttemptsPerUser} tries each`);
   }
@@ -163,6 +164,9 @@ function ruleSummary(options) {
   }
   if (newSource.enabled) {
     lines.push(`  new source       a login from a network the user hasn't logged in from before (after ${duration(newSource.learningMs)} of learning)`);
+  }
+  if (newKey.enabled) {
+    lines.push(`  new key          a login with an SSH key the user hasn't used before (after ${duration(newKey.learningMs)} of learning)`);
   }
   if (tampering.enabled) {
     lines.push(`  log tampering    no lines for ${duration(tampering.maxGapMs)}, time going back ${duration(tampering.maxBackwardsMs)}+, NUL bytes, or truncation`);
@@ -241,6 +245,17 @@ export function describe(f) {
         `${f.user} logged in (${f.method}) from ${f.network}, a network not seen for ${f.user} before`,
         `previously from ${plural(f.knownNetworks, 'other network')}`,
       ];
+    case 'new-key': {
+      const lines = [
+        f.knownKeys > 0 ? `${f.user} logged in with an SSH key not seen for ${f.user} before` : `${f.user} logged in with an SSH key for the first time`,
+        f.key,
+      ];
+      if (f.knownKeys > 0) lines.push(`previously ${plural(f.knownKeys, 'other key')}`);
+      if (f.otherUsers.length > 0) lines.push(`the same key is used by ${f.otherUsers.slice(0, 5).join(', ')}${f.otherUsers.length > 5 ? ', and others' : ''}`);
+      if (f.newNetwork) lines.push(`from ${f.ip}, a network not seen for ${f.user} before either`);
+      if (f.afterBreach) lines.push(`${f.user} was broken into from ${f.afterBreach.ip} at ${stamp(f.afterBreach.time)}`);
+      return lines;
+    }
     case 'log-tampering':
       return [f.detail, f.kind === 'gap' ? `from ${stamp(f.time)} to ${stamp(f.until)}` : `noticed at line ${num(f.line)}`];
     case 'account-change': {
