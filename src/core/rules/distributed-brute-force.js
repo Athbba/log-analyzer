@@ -105,6 +105,8 @@ export function createDistributedBruteForce(ctx) {
         finding.attempts += event.count;
         if (state.attackers.has(source) || state.attackers.size < limits.maxKeys) {
           state.attackers.set(source, (state.attackers.get(source) ?? 0) + event.count);
+        } else {
+          ctx.health.drop('distributed-brute-force: sources per attack');
         }
         finding.sourceCount = state.attackers.size;
         ctx.update(finding);
