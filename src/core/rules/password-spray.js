@@ -98,9 +98,7 @@ export function createPasswordSpray(ctx) {
         } else if (!state.finding && state.users.has(event.user)) {
           // A mistyped password, then the right one: not part of a spray.
           adjust(state, event.user, -(state.users.get(event.user) ?? 0));
-          const kept = [...state.failures].filter((f) => f.user !== event.user);
-          state.failures = new TimeWindow(state.failures.name, state.failures.maxLength, ctx.health);
-          for (const f of kept) state.failures.push(f);
+          state.failures.removeWhere((f) => f.user === event.user);
         }
         return;
       }
@@ -122,6 +120,9 @@ export function createPasswordSpray(ctx) {
         finding.attempts += event.count;
         if (state.sprayed.has(event.user) || state.sprayed.size < limits.maxUsersPerFinding) {
           state.sprayed.set(event.user, (state.sprayed.get(event.user) ?? 0) + event.count);
+        } else {
+          // Not caught by the check above: that one covers the last window, this the whole attack.
+          ctx.health.drop('password-spray: accounts per attack');
         }
         finding.userCount = Math.max(finding.userCount, state.light);
         ctx.update(finding);

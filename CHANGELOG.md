@@ -6,6 +6,64 @@ All notable changes, by milestone. The format follows
 request; [SPEC.md](SPEC.md) has the acceptance criteria and
 [docs/adr/](docs/adr/) the decisions behind them.
 
+## [Unreleased]
+
+### Added
+
+- `--state <file>`: live mode survives a restart. It analyzes what was logged
+  while it was down, through rotation, continues attacks in progress without
+  reporting them twice, and keeps the networks it learned
+  ([ADR-0021](docs/adr/0021-surviving-a-restart.md)).
+- `--journal`: read or follow the systemd journal, for servers without an
+  `auth.log`. Login lines forged by local users are ignored there
+  ([ADR-0023](docs/adr/0023-reading-the-systemd-journal.md)).
+- Several files in one run, such as `/var/log/auth.log*`: put in order of time
+  and read as one log.
+- `--db-keep` and `--db-max-size`: remove old data from the database, by age and
+  by size ([ADR-0024](docs/adr/0024-limits-on-the-database.md)).
+- `--follow` says so when the log doesn't exist yet.
+- `deploy/log-analyzer.service`: a systemd unit for live mode.
+- The evaluation measures alerts (medium severity or higher, all rules), and
+  break-ins after guessing.
+- `bruteForce.typoAttempts` setting.
+
+### Changed
+
+- Fewer false alerts, 1 instead of 34 on the labelled corpus, with the same
+  attacks alerted on ([ADR-0022](docs/adr/0022-fewer-false-alerts.md)):
+  - Colleagues behind one address who mistype once or twice and then log in no
+    longer add up to a brute force, or to a high-severity possible breach by
+    the next person.
+  - A distributed brute force is low while every source is in a network the
+    account already logs in from.
+  - A password login from another internal network is low for a user who already
+    works from one.
+
+### Fixed
+
+- `--follow --db` writes to the database whenever it has caught up with the log.
+  It used to wait for 5,000 lines or a clean stop, so the dashboard lagged, and
+  a crash lost lines that the state file counted as read.
+- Attacks on servers that only accept SSH keys are detected. sshd logs no
+  `Failed …` line for a rejected key there, so connections that end before login
+  now count as one failed login each, without counting password failures twice
+  ([ADR-0019](docs/adr/0019-connections-that-end-before-login.md)). Totals of
+  failed logins can be higher than before: 138 instead of 116 on the sample
+  log, with the same incidents.
+- Gzipped logs (`auth.log.2.gz`) are now read, from a file or stdin. Before,
+  every line was skipped as unrecognized and the report ended with "No
+  suspicious activity found."
+- Input with content but no recognized line (another format, xz or zstd data, a
+  zero-filled log) is now an error with exit status 2, not a clean report with
+  exit status 0. A failed run no longer stays in the `--db` file, where it
+  looked like a clean one.
+- A clean report on a log with skipped lines now says it covers only the lines
+  that could be read.
+- `--follow` no longer remembers an incident number for every source it has ever
+  seen, which grew without limit in a flood of addresses. It keeps 10,000, and
+  incident ids are still never reused within a run
+  ([ADR-0020](docs/adr/0020-live-incident-ids.md)).
+
 ## [1.0.1] - 2026-10-17
 
 ### Fixed

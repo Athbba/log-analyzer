@@ -8,6 +8,11 @@
 // nothing to break into. The finding becomes high if one of the attacking
 // sources then logs in as that account.
 //
+// The finding is only low while every source is in a network the account
+// already logs in from: that is several hosts with an expired credential far
+// more often than an attack from inside. One source from anywhere else makes it
+// medium, and a login by any of them still makes it high.
+//
 // Known noise: on an internet-facing server root is guessed by many unrelated
 // scanners all the time. That is a real distributed attack, but a constant
 // one; `ignoreUsers` (e.g. ["root"] with PermitRootLogin no) mutes it.
@@ -19,7 +24,7 @@ import { networkMatcher, parseCidr, sourceOf } from '../net.js';
 /** @typedef {import('../engine.js').RuleContext} RuleContext */
 /** @typedef {import('../engine.js').Rule} Rule */
 
-/** @typedef {{ time: number, source: string, count: number }} Failure */
+/** @typedef {{ time: number, source: string, count: number, isOwn: boolean }} Failure  `isOwn`: from a network the account logs in from. */
 
 /**
  * @typedef {object} AccountState
@@ -92,10 +97,11 @@ export function createDistributedBruteForce(ctx) {
       }
 
       if (event.invalidUser && !countInvalidUsers) return;
+      const isOwn = ctx.knownNetworks.has(event.user, event.ip, event.time);
       const state = accounts.touch(event.user, newState);
       state.last = event.time;
       state.failures.dropBefore(event.time - windowMs, (f) => forget(state, f));
-      state.failures.push({ time: event.time, source, count: event.count }, (f) => forget(state, f));
+      state.failures.push({ time: event.time, source, count: event.count, isOwn }, (f) => forget(state, f));
       state.sources.set(source, (state.sources.get(source) ?? 0) + event.count);
       state.total += event.count;
 
@@ -103,8 +109,11 @@ export function createDistributedBruteForce(ctx) {
       if (finding && event.time - finding.until <= windowMs) {
         finding.until = event.time;
         finding.attempts += event.count;
+        if (!isOwn && finding.severity === 'low') finding.severity = 'medium';
         if (state.attackers.has(source) || state.attackers.size < limits.maxKeys) {
           state.attackers.set(source, (state.attackers.get(source) ?? 0) + event.count);
+        } else {
+          ctx.health.drop('distributed-brute-force: sources per attack');
         }
         finding.sourceCount = state.attackers.size;
         ctx.update(finding);
@@ -114,7 +123,7 @@ export function createDistributedBruteForce(ctx) {
         for (const f of window) state.attackers.set(f.source, (state.attackers.get(f.source) ?? 0) + f.count);
         state.finding = {
           rule: 'distributed-brute-force',
-          severity: 'medium',
+          severity: window.every((f) => f.isOwn) ? 'low' : 'medium',
           ip: null,
           user: event.user,
           time: window[0].time,

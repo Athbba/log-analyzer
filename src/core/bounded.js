@@ -116,12 +116,29 @@ export class BoundedMap {
     for (const [key, value] of this.#map) if (isDead(value, key)) this.#map.delete(key);
   }
 
+  /**
+   * Deletes entries from the least recently used end, up to the first for
+   * which `isDead` is false. Cheaper than `sweep` for maps whose entries go
+   * stale in the order they were last used.
+   * @param {(value: V) => boolean} isDead
+   */
+  dropOldest(isDead) {
+    for (const [key, value] of this.#map) {
+      if (!isDead(value)) return;
+      this.#map.delete(key);
+    }
+  }
+
   get size() {
     return this.#map.size;
   }
 
   values() {
     return this.#map.values();
+  }
+
+  entries() {
+    return this.#map.entries();
   }
 }
 
@@ -208,6 +225,15 @@ export class TimeWindow {
       this.shift();
       onEvict?.(item);
     }
+  }
+
+  /**
+   * Removes every item for which `isGone` is true. O(length).
+   * @param {(item: T) => boolean} isGone
+   */
+  removeWhere(isGone) {
+    this.#items = [...this].filter((item) => !isGone(item));
+    this.#head = 0;
   }
 
   get length() {

@@ -31,9 +31,10 @@ const sorted = (list) => list.map((f) => JSON.stringify(f)).sort();
 /**
  * Runs the JavaScript rules and the SQL rules over the same log text.
  * @param {string} text
- * @param {AnalyzerOptions} [options]
+ * @param {AnalyzerOptions} [settings]
  */
-async function both(text, options = {}) {
+async function both(text, settings = {}) {
+  const options = { ...settings, typoAttempts: 0 }; // SQL counts every failure
   const store = openStore(':memory:');
   try {
     const run = store.beginRun({ source: 'test', mode: 'file', options: {} });
@@ -92,7 +93,7 @@ test('SQL and JavaScript agree on random event streams, ties and IPv6 included',
     { weight: 2, arbitrary: fc.record({ type: fc.constant('success'), ip, user: fc.constantFrom('deploy', 'alice') }) },
   );
   const step = fc.constantFrom(0, 0, 1000, 30_000, 120_000, 290_000, 600_000, 610_000, 3 * 3_600_000);
-  const options = resolveOptions({ threshold: 4 });
+  const options = resolveOptions({ threshold: 4, typoAttempts: 0 });
   fc.assert(fc.property(fc.array(fc.tuple(step, action), { minLength: 5, maxLength: 120 }), (actions) => {
     /** @type {AuthEvent[]} */
     const events = [];

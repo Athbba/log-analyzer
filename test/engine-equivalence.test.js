@@ -15,12 +15,13 @@ import { analyze as reference } from './reference/batch-detectors.js';
 /** @typedef {import('../src/types.js').Incident} Incident */
 
 /**
- * The engine running only the four rules the reference implements, on events
+ * The engine running only the four rules the reference implements (which know
+ * nothing of typos), on events
  * sorted the way the reference sorts them.
  * @param {AuthEvent[]} events
  */
 function analyze(events) {
-  const engine = createEngine({}, { rules: ORIGINAL_RULES });
+  const engine = createEngine({ typoAttempts: 0 }, { rules: ORIGINAL_RULES });
   for (const event of [...events].sort((a, b) => a.time - b.time || a.line - b.line)) engine.push(event);
   return toIncidents(engine.findings());
 }

@@ -2,7 +2,8 @@
   "bruteForce": {
     "threshold": 5,
     "window": "10m",
-    "ipv6Prefix": 64
+    "ipv6Prefix": 64,
+    "typoAttempts": 2
   },
   "possibleBreach": {
     "lookback": "30m",
@@ -56,6 +57,10 @@
   "live": {
     "incidentIdle": "1d",
     "poll": "1s"
+  },
+  "storage": {
+    "keep": null,
+    "maxSize": null
   },
   "limits": {
     "maxKeys": 100000,

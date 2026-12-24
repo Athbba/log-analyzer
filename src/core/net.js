@@ -108,6 +108,12 @@ export function networkMatcher(networks) {
 }
 
 /**
+ * Whether an address is on a private network (RFC 1918, or IPv6 unique local),
+ * which nobody can log in from across the internet.
+ */
+export const isPrivate = networkMatcher(['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7'].flatMap((c) => parseCidr(c) ?? []));
+
+/**
  * The prefix of an address as a network string, e.g. "10.0.1.0/24".
  * @param {string} text
  * @param {number} bitsV4

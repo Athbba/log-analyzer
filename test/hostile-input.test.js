@@ -77,6 +77,9 @@ test('adversarial lines parse in linear time', () => {
     `Failed password for x from 1.2.3.4 port 22 ssh2:${' from 1.1.1.1 port 1:'.repeat(380)}`,
     `Failed password for ${'x from 1.2.3.4 port 1x'.repeat(340)}`,
     `Accepted password for ${'a from 1.2.3.4 port 22 :'.repeat(330)}z`,
+    `Connection closed by invalid user ${'a 1.2.3.4 port 22 [preauth] '.repeat(280)}`,
+    `Connection closed by authenticating user ${' '.repeat(7900)}`,
+    `error: maximum authentication attempts exceeded for ${'a from 1.2.3.4 port 22 ssh2 '.repeat(280)}`,
     `message repeated 9 times: [ Failed password for ${' ['.repeat(4000)}`,
   ];
   const sudo = `Sep  8 02:14:30 web01 sudo:   bob : PWD=${' ; COMMAND= ; PWD='.repeat(400)}`;

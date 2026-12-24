@@ -4,12 +4,18 @@
 // particular the PAM "authentication failure" and "Invalid user" lines describe
 // the same attempts as the "Failed …" lines, so counting them would double up.
 //
+// A connection that ends before login without a "Failed …" line is a failed
+// login too: at sshd's default LogLevel that is all a key-only server writes
+// about an attempt on a real account (docs/adr/0019). Telling the two apart
+// takes a little memory, the only state here besides the clock and counters.
+//
 // Times are the server's wall clock, stored as UTC milliseconds so that nothing
 // is shifted by the timezone of the machine running the analyzer: 03:00 in the
 // log is 03:00 here, which is what the unusual-hours rule needs.
 //
 // Pure: no I/O and no clock. `now` is passed in for the year guess.
 
+import { BoundedMap, Health } from './bounded.js';
 import { createSyslogClock } from './time.js';
 
 const NUL = String.fromCharCode(0);
@@ -37,6 +43,13 @@ const REPEATED_RE = /^message repeated (\d+) times: \[ (.*)\]$/;
 // so it is matched greedily: the address is always the last "from … port …".
 const FAILED_RE = /^Failed (\S+) for (invalid user )?(.*) from (\S+) port (\d+)(?: ssh2)?(?::.*?)?(?: \[preauth\])?$/;
 const ACCEPTED_RE = /^Accepted (\S+) for (.*) from (\S+) port (\d+)(?: ssh2)?(?::.*)?$/;
+// The end of a connection that named a user but never logged in. ("Disconnected
+// from user alice …", without "authenticating", is the end of a session.) The
+// address is again the last one. "Disconnecting …: <reason>" lines are left out:
+// the reason can quote a username after the address, which would let it spoof one.
+const PREAUTH_END_RE = /^(?:Connection (?:closed|reset) by|Disconnected from) (authenticating|invalid) user (.*) (\S+) port (\d+)(?: \[preauth\])?$/;
+// Comes before "Disconnecting …: Too many authentication failures".
+const MAX_TRIES_RE = /^(?:error: )?maximum authentication attempts exceeded for (invalid user )?(.*) from (\S+) port (\d+) ssh2(?: \[preauth\])?$/;
 // Logged by the same sshd process as the "Accepted" line, however the session ends.
 const SESSION_CLOSED_RE = /^pam_unix\(sshd:session\): session closed for user (\S+)$/;
 
@@ -52,6 +65,12 @@ const ADDED_TO_GROUP_RE = /^add '([^']+)' to group '([^']+)'$/;
 // From gpasswd -a, which `adduser <user> <group>` uses.
 const GPASSWD_ADDED_RE = /^user (\S+) added by \S+ to group (\S+)$/;
 
+/** Connections remembered as already counted, until their last line. */
+export const MAX_CONNECTIONS = 50_000;
+// Well over sshd's LoginGraceTime (2 minutes), after which the connection is gone.
+const CONNECTION_MEMORY_MS = 10 * 60_000;
+const CLEANUP_EVERY = 256;
+
 /**
  * A line-at-a-time parser with running counters.
  * @param {{ year?: number, now: number }} options
@@ -65,6 +84,11 @@ export function createParser({ year, now }) {
   /** Time of the last line with a timestamp, for NUL-damaged lines without one. */
   /** @type {number | null} */
   let lastTime = null;
+  const health = new Health();
+  /** Connections with a failure already counted, and when. */
+  /** @type {BoundedMap<string, number>} */
+  const counted = new BoundedMap('parser: open connections', MAX_CONNECTIONS, health);
+  let sinceCleanup = 0;
 
   /**
    * Parses one line. `info` is set for every line with a timestamp, and for
@@ -127,13 +151,76 @@ export function createParser({ year, now }) {
   }
 
   /**
+   * @param {string} msg
+   * @param {EventBase} base
+   * @returns {AuthEvent | null}
+   */
+  function sshdEvent(msg, base) {
+    let count = 1;
+    const repeated = REPEATED_RE.exec(msg);
+    if (repeated) [count, msg] = [Number(repeated[1]), repeated[2]];
+
+    /** @param {string} ip @param {string} port */
+    const connection = (ip, port) => `${base.host} ${ip} ${port}`;
+    let m;
+    if ((m = FAILED_RE.exec(msg))) {
+      remember(connection(m[4], m[5]), base.time);
+      return { type: 'failure', ...base, ip: m[4], user: m[3], invalidUser: Boolean(m[2]), method: m[1], count };
+    }
+    if (repeated) return null;
+    if ((m = ACCEPTED_RE.exec(msg))) {
+      counted.delete(connection(m[3], m[4]));
+      return { type: 'success', ...base, ip: m[3], user: m[2], method: m[1], count: 1 };
+    }
+    if ((m = SESSION_CLOSED_RE.exec(msg))) return { type: 'logout', ...base, user: m[1] };
+
+    // The end of a connection is a failure only if none was logged on it.
+    const isLast = (m = PREAUTH_END_RE.exec(msg)) !== null;
+    if (!m && !(m = MAX_TRIES_RE.exec(msg))) return null;
+    const key = connection(m[3], m[4]);
+    const isCounted = counted.has(key);
+    if (isLast) counted.delete(key);
+    else remember(key, base.time);
+    if (isCounted) return null;
+    return { type: 'failure', ...base, ip: m[3], user: m[2], invalidUser: m[1]?.startsWith('invalid') ?? false, method: 'preauth', count: 1 };
+  }
+
+  /**
+   * Marks a connection as counted, and forgets those that must have ended
+   * without a last line in the log.
+   * @param {string} connection
+   * @param {number} time
+   */
+  function remember(connection, time) {
+    // Not on every call: finding the oldest entry of a Map means stepping over
+    // the slots of deleted ones. In either direction, so an entry with a forged
+    // date can't stay for good.
+    if (++sinceCleanup >= CLEANUP_EVERY) {
+      sinceCleanup = 0;
+      counted.dropOldest((seen) => Math.abs(time - seen) > CONNECTION_MEMORY_MS);
+    }
+    counted.set(connection, time);
+  }
+
+  /**
    * @param {string} line
    * @param {number} lineNo
    * @returns {AuthEvent | null}
    */
   const parse = (line, lineNo) => read(line, lineNo).event;
 
-  return { parse, read, stats };
+  return {
+    parse,
+    read,
+    stats,
+    /** Counts from zero again, after lines that only served to catch up. */
+    resetStats() {
+      Object.assign(stats, { lines: 0, unrecognized: 0, failures: 0, successes: 0, first: null, last: null });
+    },
+    health,
+    /** Connections remembered, for bounded-memory tests. */
+    size: () => counted.size,
+  };
 }
 
 /**
@@ -146,26 +233,6 @@ function isoOffset(text) {
   const digits = text.slice(1).replace(':', '');
   const minutes = Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2));
   return text[0] === '-' ? -minutes : minutes;
-}
-
-/**
- * @param {string} msg
- * @param {EventBase} base
- * @returns {AuthEvent | null}
- */
-function sshdEvent(msg, base) {
-  let count = 1;
-  const repeated = REPEATED_RE.exec(msg);
-  if (repeated) [count, msg] = [Number(repeated[1]), repeated[2]];
-
-  let m;
-  if ((m = FAILED_RE.exec(msg))) {
-    return { type: 'failure', ...base, ip: m[4], user: m[3], invalidUser: Boolean(m[2]), method: m[1], count };
-  }
-  if (repeated) return null;
-  if ((m = ACCEPTED_RE.exec(msg))) return { type: 'success', ...base, ip: m[3], user: m[2], method: m[1], count: 1 };
-  if ((m = SESSION_CLOSED_RE.exec(msg))) return { type: 'logout', ...base, user: m[1] };
-  return null;
 }
 
 /**
