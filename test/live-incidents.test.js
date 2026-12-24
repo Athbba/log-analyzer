@@ -99,6 +99,48 @@ test('a new kind of finding in an open incident is marked firstSeen, an update t
   assert.deepEqual(tracker.onFinding(brute, false).map((e) => [e.type, e.firstSeen]), [['updated', false]]);
 });
 
+test('findings without a source are filed by what they are about', () => {
+  const tracker = createIncidentTracker();
+  /** @returns {any} */
+  const finding = (rule, user) => ({ rule, severity: 'medium', ip: null, time: T0, until: T0, user, loggedIn: null });
+  const opened = [finding('distributed-brute-force', 'root'), finding('distributed-brute-force', 'admin'), finding('log-tampering'), finding('account-change', 'eve')]
+    .flatMap((f) => tracker.onFinding(f, true).map((e) => [e.type, e.incident.subject, e.incident.id]));
+  assert.deepEqual(opened, [
+    ['opened', 'user root', 'subject user root #1'], ['opened', 'user admin', 'subject user admin #1'],
+    ['opened', 'the log itself', 'subject the log itself #1'], ['opened', null, 'subject null #1'],
+  ]);
+  assert.deepEqual(tracker.onFinding(finding('distributed-brute-force', 'root'), true).map((e) => [e.type, e.incident.findings.length]), [['updated', 2]]);
+});
+
+test('an incident spans its findings, and stays open for the quiet period after the latest activity in any', () => {
+  const tracker = createIncidentTracker({ idleMs: 60 * MIN });
+  /** @returns {any} */
+  const finding = (minute, until, /** @type {number | null} */ loggedIn = null) =>
+    ({ rule: 'brute-force', severity: 'medium', ip: '198.51.100.7', time: T0 + minute * MIN, until: T0 + until * MIN, loggedIn: loggedIn === null ? null : { time: T0 + loggedIn * MIN } });
+  tracker.onFinding(finding(10, 20), true);
+  tracker.onFinding(finding(5, 15, 40), true);
+  const [incident] = tracker.open();
+  assert.deepEqual([incident.time, incident.last], [T0 + 5 * MIN, T0 + 40 * MIN], 'from the first guess to the login');
+  tracker.onFinding(finding(12, 13), true);
+  assert.deepEqual([incident.time, incident.last], [T0 + 5 * MIN, T0 + 40 * MIN], 'older news changes neither');
+  assert.deepEqual(tracker.advance(T0 + 100 * MIN), [], 'exactly the quiet period');
+  assert.deepEqual(tracker.advance(T0 + 101 * MIN), [{ type: 'closed', incident, finding: null }]);
+  assert.deepEqual([tracker.size(), tracker.closeAll()], [0, []]);
+});
+
+test('a finding that changes after its incident closed opens a new one; the one closed for room is reported', () => {
+  const tracker = createIncidentTracker({ maxOpen: 1 });
+  /** @returns {any} */
+  const finding = (ip) => ({ rule: 'brute-force', severity: 'medium', ip, time: T0, until: T0, loggedIn: null });
+  const [a, b] = [finding('192.0.2.1'), finding('192.0.2.2')];
+  const said = (/** @type {import('../src/core/live-incidents.js').IncidentEvent[]} */ events) => events.map((e) => `${e.type} ${e.incident.id}`);
+  assert.deepEqual(said(tracker.onFinding(a, true)), ['opened ip 192.0.2.1 #1']);
+  assert.deepEqual(said(tracker.onFinding(b, true)), ['closed ip 192.0.2.1 #1', 'opened ip 192.0.2.2 #1']);
+  assert.deepEqual(said(tracker.onFinding(a)), ['closed ip 192.0.2.2 #1', 'opened ip 192.0.2.1 #2']);
+  assert.deepEqual(said(tracker.closeAll()), ['closed ip 192.0.2.1 #2']);
+  assert.equal(tracker.size(), 0);
+});
+
 /** A low finding from `ip`, enough to open an incident. @returns {import('../src/types.js').Finding} */
 const oddHour = (ip, time) => ({ rule: 'unusual-hour', severity: 'low', ip, time, user: 'u', method: 'password' });
 
