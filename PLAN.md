@@ -108,7 +108,7 @@ having looked, or having missed the attack.
 
 ## Live mode survives restarts (`claude/live-restarts-*`)
 
-- [x] `--state`: carry on after a restart, through rotation, with learned networks ([ADR-0020](docs/adr/0020-surviving-a-restart.md)). *Check: restarting at 7 sets of points in the sample log gives the incidents of an uninterrupted run; rename, copytruncate, gzip and lost positions on real files; SIGTERM and SIGKILL through the CLI.*
+- [x] `--state`: carry on after a restart, through rotation, with learned networks ([ADR-0021](docs/adr/0021-surviving-a-restart.md)). *Check: restarting at 7 sets of points in the sample log gives the incidents of an uninterrupted run; rename, copytruncate, gzip and lost positions on real files; SIGTERM and SIGKILL through the CLI.*
 - [x] systemd unit. *Check: `systemd-analyze verify`.*
 
 ## Deferred

@@ -1,4 +1,4 @@
-# ADR-0020: Surviving a restart by reading the recent log again
+# ADR-0021: Surviving a restart by reading the recent log again
 
 - Status: accepted
 - Date: 2026-12-24

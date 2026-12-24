@@ -1,5 +1,5 @@
 // The state file of live mode (--state): where reading got to, and what the
-// rules learned that the log can't teach them again (docs/adr/0020). It holds
+// rules learned that the log can't teach them again (docs/adr/0021). It holds
 // usernames and networks, so only its owner may read it, but no log lines.
 //
 // It is validated strictly. A damaged file is an error rather than a fresh

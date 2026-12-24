@@ -14,7 +14,7 @@
 //
 // Given a saved position, it starts there instead: lines read before the
 // position come first, so the rules can catch up, then 'resumed', then
-// everything written since, through any rotations in between (docs/adr/0020).
+// everything written since, through any rotations in between (docs/adr/0021).
 //
 // It polls with stat() rather than using fs.watch, which behaves differently
 // on every platform and misses events on network filesystems. Inodes are
