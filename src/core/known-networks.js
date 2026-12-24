@@ -1,34 +1,30 @@
 // The networks each user logs in from, shared by the rules that ask whether a
-// source is a user's own: new-source (a login from anywhere else) and
-// distributed-brute-force (failures from there are seldom an attacker's). The
-// engine adds each login after the rules have seen it.
+// source is a user's own: new-source (a login from anywhere else), new-key (a
+// new key matters more from there) and distributed-brute-force (failures from
+// there are seldom an attacker's). The engine adds each login after the rules
+// have seen it.
 //
 // A network is a prefix (`newSource.prefixV4` and `prefixV6`), known until
 // there has been no login from it for `newSource.rememberMs`.
 
-import { BoundedMap } from './bounded.js';
-import { prefixOf } from './net.js';
-
-/** Networks remembered per user; older ones are forgotten first. */
-const MAX_NETWORKS_PER_USER = 100;
+import { isPrivate, networkMatcher, parseCidr, prefixOf } from './net.js';
+import { UserHistory } from './user-history.js';
 
 export class KnownNetworks {
-  /** Per user: network → last login time, least recent first. */
-  /** @type {BoundedMap<string, Map<string, number>>} */
-  #users;
-  /** Per network: up to sharedNetworkUsers + 1 users seen there, and when. */
-  /** @type {BoundedMap<string, Map<string, number>>} */
-  #networks;
-  #nextSweep = -Infinity;
+  #history;
+  #isTrusted;
 
   /**
    * @param {import('../types.js').ResolvedOptions} options
    * @param {import('./bounded.js').Health} health
    */
-  constructor({ newSource, limits }, health) {
+  constructor({ newSource, trustedNetworks, limits }, health) {
     this.options = newSource;
-    this.#users = new BoundedMap('known networks: users', limits.maxKeys, health);
-    this.#networks = new BoundedMap('known networks: networks', limits.maxKeys, health);
+    // One more than counts as shared, since the user asked about may be among them.
+    this.#history = new UserHistory('networks', {
+      rememberMs: newSource.rememberMs, maxUsers: newSource.sharedNetworkUsers + 1, maxKeys: limits.maxKeys,
+    }, health);
+    this.#isTrusted = networkMatcher(trustedNetworks.flatMap((c) => parseCidr(c) ?? []));
   }
 
   /** The network an address is in. @param {string} ip */
@@ -38,7 +34,7 @@ export class KnownNetworks {
 
   /** The networks a user has logged in from, if any. @param {string} user */
   of(user) {
-    return [...(this.#users.get(user)?.keys() ?? [])];
+    return this.#history.of(user);
   }
 
   /**
@@ -48,8 +44,7 @@ export class KnownNetworks {
    * @param {number} time
    */
   has(user, ip, time) {
-    const last = this.#users.get(user)?.get(this.networkOf(ip));
-    return last !== undefined && last >= time - this.options.rememberMs;
+    return this.#history.has(user, this.networkOf(ip), time);
   }
 
   /**
@@ -59,49 +54,48 @@ export class KnownNetworks {
    * @param {string} ip
    */
   othersAt(user, ip) {
-    const seen = this.#networks.get(this.networkOf(ip));
-    return seen ? seen.size - Number(seen.has(user)) : 0;
+    return this.#history.others(user, this.networkOf(ip)).length;
   }
 
   /**
-   * After a restart the log is read again from before the state was saved, so
-   * a login may be older than the last one known.
+   * How a login from `ip` compares with where the user logged in from before:
+   * - `none`: nothing new. A known network, one that `sharedNetworkUsers` others
+   *   use, a trusted one, or a first login, with nothing to compare with.
+   * - `internal`: new, but from one private network to another.
+   * - `external`: new.
+   * @param {string} user
+   * @param {string} ip
+   * @param {number} time
+   * @returns {'none' | 'internal' | 'external'}
+   */
+  noveltyOf(user, ip, time) {
+    const known = this.of(user);
+    const { sharedNetworkUsers } = this.options;
+    const isShared = sharedNetworkUsers > 0 && this.othersAt(user, ip) >= sharedNetworkUsers;
+    if (known.length === 0 || this.has(user, ip, time) || isShared || this.#isTrusted(ip)) return 'none';
+    return isPrivate(ip) && known.some((network) => isPrivate(network.split('/')[0])) ? 'internal' : 'external';
+  }
+
+  /**
    * @param {string} user
    * @param {string} network
    * @param {number} time
    */
   learn(user, network, time) {
-    const others = this.#networks.touch(network, () => new Map());
-    if (others.has(user) || others.size < this.options.sharedNetworkUsers + 1) others.set(user, Math.max(time, others.get(user) ?? time));
-    const known = this.#users.touch(user, () => new Map());
-    const last = Math.max(time, known.get(network) ?? time);
-    known.delete(network);
-    known.set(network, last);
-    if (known.size > MAX_NETWORKS_PER_USER) known.delete(/** @type {string} */ (known.keys().next().value));
+    this.#history.learn(user, network, time);
   }
 
   /** Forgets networks not used for `rememberMs`. @param {number} time */
   advance(time) {
-    if (time < this.#nextSweep) return;
-    this.#nextSweep = time + 60 * 60_000;
-    /** @param {Map<string, number>} seen */
-    const forget = (seen) => {
-      for (const [key, last] of seen) if (last < time - this.options.rememberMs) seen.delete(key);
-      return seen.size === 0;
-    };
-    this.#users.sweep(forget);
-    this.#networks.sweep(forget);
+    this.#history.advance(time);
   }
 
   /** Every [user, network, last login], least recent first. */
   logins() {
-    return [...this.#users.entries()].flatMap(([user, known]) => [...known].map(([network, time]) => [user, network, time]));
+    return this.#history.logins();
   }
 
   size() {
-    let entries = 0;
-    for (const known of this.#users.values()) entries += known.size;
-    for (const seen of this.#networks.values()) entries += seen.size;
-    return { keys: this.#users.size + this.#networks.size, entries };
+    return this.#history.size();
   }
 }

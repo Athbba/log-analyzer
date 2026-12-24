@@ -21,7 +21,7 @@
 // This rule has inherent false positives (travel, a new ISP, a new VPN exit),
 // which is why it is low or medium and never high on its own.
 
-import { isPrivate, networkMatcher, parseCidr } from '../net.js';
+import { UserHistory } from '../user-history.js';
 
 /** @typedef {import('../../types.js').NewSourceFinding} NewSourceFinding */
 /** @typedef {import('../engine.js').RuleContext} RuleContext */
@@ -33,9 +33,8 @@ import { isPrivate, networkMatcher, parseCidr } from '../net.js';
  */
 export function createNewSource(ctx) {
   const { knownNetworks } = ctx;
-  const { newSource, trustedNetworks } = ctx.options;
-  const { learningMs, prefixV4, prefixV6, sharedNetworkUsers } = newSource;
-  const trusted = networkMatcher(trustedNetworks.flatMap((c) => parseCidr(c) ?? []));
+  const { newSource } = ctx.options;
+  const { learningMs, prefixV4, prefixV6 } = newSource;
   let start = -Infinity;
 
   return {
@@ -45,19 +44,17 @@ export function createNewSource(ctx) {
       if (start === -Infinity) start = event.time;
       if (!newSource.enabled || event.type !== 'success' || event.time < start + learningMs) return;
       const { ip, user, time, method } = event;
-      const known = knownNetworks.of(user);
-      const isShared = sharedNetworkUsers > 0 && knownNetworks.othersAt(user, ip) >= sharedNetworkUsers;
-      if (known.length === 0 || knownNetworks.has(user, ip, time) || isShared || trusted(ip)) return;
-      const isInternalMove = isPrivate(ip) && known.some((network) => isPrivate(network.split('/')[0]));
+      const novelty = knownNetworks.noveltyOf(user, ip, time);
+      if (novelty === 'none') return;
       ctx.emit({
         rule: 'new-source',
-        severity: method === 'password' && !isInternalMove ? 'medium' : 'low',
+        severity: method === 'password' && novelty === 'external' ? 'medium' : 'low',
         ip,
         time,
         user,
         method,
         network: knownNetworks.networkOf(ip),
-        knownNetworks: known.length,
+        knownNetworks: knownNetworks.of(user).length,
       });
     },
 
@@ -66,9 +63,7 @@ export function createNewSource(ctx) {
     },
 
     restore(saved) {
-      const isValid = Array.isArray(saved?.logins) && saved.logins.every((/** @type {any} */ l) =>
-        Array.isArray(l) && typeof l[0] === 'string' && typeof l[1] === 'string' && Number.isFinite(l[2]));
-      if (!isValid || saved.prefixV4 !== prefixV4 || saved.prefixV6 !== prefixV6) return false;
+      if (!UserHistory.isValid(saved?.logins) || saved.prefixV4 !== prefixV4 || saved.prefixV6 !== prefixV6) return false;
       if (Number.isFinite(saved.start)) start = saved.start;
       for (const [user, network, time] of saved.logins) knownNetworks.learn(user, network, time);
       return true;
