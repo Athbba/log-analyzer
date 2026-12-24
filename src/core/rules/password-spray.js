@@ -91,6 +91,8 @@ export function createPasswordSpray(ctx) {
       if (event.type === 'success') {
         const state = sources.get(key);
         if (!state) return;
+        // Checked here too: on a quiet server the sweep comes late.
+        if (state.finding && event.time - state.finding.until > windowMs) state.finding = null;
         if (state.finding && state.sprayed.has(event.user) && !state.finding.loggedIn) {
           state.finding.loggedIn = { time: event.time, user: event.user, method: event.method };
           state.finding.severity = 'high';

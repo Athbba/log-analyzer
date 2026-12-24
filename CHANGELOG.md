@@ -44,6 +44,9 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
 
 ### Fixed
 
+- On a quiet server, a login long after a password spray or a distributed attack,
+  even a day later, still turned it into a break-in. The time limit now applies
+  whether or not other lines were logged in between.
 - `--follow --db` writes to the database whenever it has caught up with the log.
   It used to wait for 5,000 lines or a clean stop, so the dashboard lagged, and
   a crash lost lines that the state file counted as read.
