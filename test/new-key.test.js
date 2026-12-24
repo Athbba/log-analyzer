@@ -88,7 +88,19 @@ test('break-ins by spraying and from many sources count too', () => {
   const spray = users.map((u, i) => fail(30 + i / 10, u, '198.51.100.7', 1));
   assert.deepEqual(brief([login(0, 'bob', null), ...spray, login(31.2, 'bob', null, '198.51.100.7'), login(50, 'bob', 'planted')]), ['high bob 10.0.1.5']);
   const many = [1, 2, 3, 4].map((n) => fail(30 + n / 100, 'bob', `203.0.113.${n}`, 2));
-  assert.deepEqual(brief([login(0, 'bob', null), ...many, login(30.9, 'bob', null, '203.0.113.2'), login(50, 'bob', 'planted')]), ['high bob 10.0.1.5']);
+  const [f] = found([login(0, 'bob', null), ...many, login(30.9, 'bob', null, '203.0.113.2'), login(50, 'bob', 'planted')]);
+  assert.deepEqual([f.severity, f.afterBreach], ['high', { time: T0 + 30.9 * HOUR, ip: '203.0.113.2' }]);
+});
+
+test('the last break-in before the login counts, by the times in the log', () => {
+  const breakIn = (/** @type {number} */ hours, /** @type {string} */ ip) => [fail(hours, 'bob', ip), login(hours + 0.1, 'bob', null, ip)];
+  const start = login(0, 'bob', null);
+  const after = (/** @type {AuthEvent[]} */ ...events) => found([start, ...events]).map((f) => f.afterBreach?.ip ?? null);
+  assert.deepEqual(after(...breakIn(30, '198.51.100.7'), ...breakIn(40, '203.0.113.9'), login(50, 'bob', 'planted')), ['203.0.113.9']);
+  assert.deepEqual(after(...breakIn(30, '198.51.100.7'), login(29.9, 'bob', 'planted')), [null], 'logged late, but from before it');
+  // On a quiet server, where nothing has moved the clock on to forget it.
+  const quiet = [0.2, 0.3, 0.4].map((h) => login(30 + h, 'carol', null));
+  assert.deepEqual(after(...breakIn(30, '198.51.100.7'), ...quiet, login(30.2 + 7 * 24, 'bob', 'other')), [null]);
 });
 
 test('a login that is itself the break-in is not one that came before', () => {
@@ -138,8 +150,12 @@ test('memory: keys, their users and broken-into accounts are capped, and forgott
   assert.deepEqual(engine.size()['new-key'], { keys: 0, entries: 0 });
 });
 
-test('the other users of a key are listed up to ten', () => {
-  const [f] = found([...Array.from({ length: 30 }, (_, i) => login(0, `user${i}`, 'shared')), login(30, 'root', 'shared')]);
+test('the other users of a key are remembered and listed up to ten', () => {
+  const users = Array.from({ length: 30 }, (_, i) => login(0, `user${i}`, 'shared'));
+  const engine = createEngine();
+  for (const e of users) engine.push(e);
+  assert.deepEqual(engine.size()['new-key'], { keys: 30 + 1, entries: 30 + 11 });
+  const [f] = found([...users, login(30, 'root', 'shared')]);
   assert.equal(f.otherUsers.length, 10);
   assert.ok(describe(f).some((l) => l.endsWith(', and others')), describe(f).join('\n'));
 });
