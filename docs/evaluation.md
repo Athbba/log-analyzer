@@ -17,19 +17,13 @@ What someone watching would be told about: incidents of medium severity or highe
 
 | Settings | Alerts | False | Precision | Attacks | Alerted on |
 |---|---|---|---|---|---|
-| defaults | 162 | 34 | 79% | 183 | 129 (70%) |
-| internal networks trusted | 152 | 24 | 84% | 183 | 129 (70%) |
+| defaults | 152 | 24 | 84% | 183 | 129 (70%) |
+| internal networks trusted | 128 | 0 | 100% | 183 | 129 (70%) |
 
 False alerts by cause, defaults:
 
-- possible-breach (high) on office NAT typos: 22
+- new-source (medium) on office NAT typos: 14
 - distributed-brute-force (medium) on misconfigured service: 10
-- brute-force (high) on office NAT typos: 2
-
-False alerts by cause, internal networks trusted:
-
-- possible-breach (high) on office NAT typos: 22
-- brute-force (high) on office NAT typos: 2
 
 ## Results: defaults
 
@@ -39,21 +33,19 @@ Settings: out of the box.
 
 | Rule | Attacks | Detected | Recall | Findings | False positives | Precision |
 |---|---|---|---|---|---|---|
-| brute-force | 27 | 24 | 89% | 55 | 2 | 96% |
+| brute-force | 27 | 24 | 89% | 53 | 0 | 100% |
 | password-spray | 49 | 34 | 69% | 34 | 0 | 100% |
 | distributed-brute-force | 34 | 20 | 59% | 31 | 12 | 61% |
-| possible-breach | 23 | 22 | 96% | 107 | 85 | 21% |
+| possible-breach | 23 | 22 | 96% | 22 | 0 | 100% |
 | new-source | 24 | 24 | 100% | 78 | 39 | 50% |
 | log-tampering | 26 | 25 | 96% | 34 | 8 | 76% |
 
 False positives by cause:
 
-- possible-breach on office NAT typos: 85
 - new-source on travelling user: 20
 - new-source on office NAT typos: 19
 - distributed-brute-force on misconfigured service: 11
 - log-tampering on maintenance downtime: 8
-- brute-force on office NAT typos: 2
 - distributed-brute-force on roaming user: 1
 
 ### Docker lab
@@ -74,19 +66,17 @@ Settings: `trustedNetworks: ["10.0.0.0/8"]`.
 
 | Rule | Attacks | Detected | Recall | Findings | False positives | Precision |
 |---|---|---|---|---|---|---|
-| brute-force | 27 | 24 | 89% | 55 | 2 | 96% |
+| brute-force | 27 | 24 | 89% | 53 | 0 | 100% |
 | password-spray | 49 | 34 | 69% | 34 | 0 | 100% |
 | distributed-brute-force | 34 | 20 | 59% | 19 | 0 | 100% |
-| possible-breach | 23 | 22 | 96% | 107 | 85 | 21% |
+| possible-breach | 23 | 22 | 96% | 22 | 0 | 100% |
 | new-source | 24 | 24 | 100% | 59 | 20 | 66% |
 | log-tampering | 26 | 25 | 96% | 34 | 8 | 76% |
 
 False positives by cause:
 
-- possible-breach on office NAT typos: 85
 - new-source on travelling user: 20
 - log-tampering on maintenance downtime: 8
-- brute-force on office NAT typos: 2
 
 ### Docker lab
 

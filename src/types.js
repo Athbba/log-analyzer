@@ -126,6 +126,8 @@
  * @property {number} ipv6Prefix  IPv6 attempts are counted per prefix of this length (128 = exact address).
  * @property {boolean} ignoreKeyLoginsAfterOthersFailures  A key login after a few failures for
  *   other usernames from the same IP (a shared office IP) is not a possible breach.
+ * @property {number} typoAttempts  Up to this many failures before a login as the same user are a typo,
+ *   and don't count towards a brute force, or a possible breach by the next user, at that IP (0 = always count).
  * @property {SprayOptions} spray
  * @property {DistributedOptions} distributed
  * @property {NewSourceOptions} newSource

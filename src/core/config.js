@@ -102,6 +102,7 @@ const SPEC = {
     threshold: [int(1), 'threshold'],
     window: [duration, 'windowMs'],
     ipv6Prefix: [int(1, 128), 'ipv6Prefix'],
+    typoAttempts: [int(0), 'typoAttempts'],
   },
   possibleBreach: {
     lookback: [duration, 'lookbackMs'],
@@ -222,7 +223,7 @@ export function parseConfig(raw) {
  */
 export function toConfig(o, shell = SHELL_DEFAULTS) {
   return {
-    bruteForce: { threshold: o.threshold, window: formatDuration(o.windowMs), ipv6Prefix: o.ipv6Prefix },
+    bruteForce: { threshold: o.threshold, window: formatDuration(o.windowMs), ipv6Prefix: o.ipv6Prefix, typoAttempts: o.typoAttempts },
     possibleBreach: { lookback: formatDuration(o.lookbackMs), ignoreKeyLoginsAfterOthersFailures: o.ignoreKeyLoginsAfterOthersFailures },
     unusualHour: { night: o.night.join('-') },
     accountChange: { adminGroups: o.adminGroups },
