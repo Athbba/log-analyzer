@@ -34,6 +34,7 @@
     "src/core/**/*.js"
   ],
   "coverageAnalysis": "perTest",
+  "thresholds": { "high": 90, "low": 80, "break": 80 },
   "ignorePatterns": [
     "/reports",
     "/lab",
