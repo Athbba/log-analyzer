@@ -15,6 +15,7 @@ import { DEFAULTS } from '../src/detectors.js';
 import { analyzeStream } from '../src/io/analyze-stream.js';
 import { errorMessage, fail } from '../src/io/cli.js';
 import { ConfigError, DEFAULT_CONFIG_PATH, loadConfig } from '../src/io/config.js';
+import { gunzipIfNeeded } from '../src/io/gunzip.js';
 import { startLive } from '../src/io/live.js';
 import { createDiscordSink } from '../src/io/sinks/discord.js';
 import { createJsonLinesSink, createTerminalSink } from '../src/io/sinks/terminal.js';
@@ -30,7 +31,7 @@ const USAGE = `Usage: node bin/analyze.js [options] <auth.log | ->
 Finds SSH brute force, password spraying, distributed attacks on one account,
 logins that follow failed attempts, logins from new networks or at unusual
 hours, new or newly-admin accounts, and signs of log tampering. Pass - to read
-the log from stdin.
+the log from stdin. Gzipped logs (auth.log.2.gz) are read too.
 
 Options:
   --json              Print the results as JSON (with --follow: one JSON object per line)
@@ -280,10 +281,10 @@ function readArgs() {
 
 /** @param {string} path */
 async function openInput(path) {
-  if (path === '-') return process.stdin;
+  if (path === '-') return gunzipIfNeeded(process.stdin);
   // Opening first makes a missing file fail here, with a clear message.
   const file = await open(path);
-  return file.createReadStream();
+  return gunzipIfNeeded(file.createReadStream());
 }
 
 /**
