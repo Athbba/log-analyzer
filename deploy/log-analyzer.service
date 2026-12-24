@@ -1,0 +1,43 @@
+# systemd unit for live mode. See "Running as a service" in docs/usage.md.
+#
+# It runs as a throwaway user with no rights except reading logs (group adm on
+# Debian and Ubuntu), and can write only its own state directory.
+
+[Unit]
+Description=SSH auth log analyzer (live mode)
+Documentation=https://github.com/Athbba/log-analyzer
+After=rsyslog.service
+
+[Service]
+# To send Discord alerts, add --discord and put DISCORD_WEBHOOK_URL=… in this
+# file (owned by root, mode 0600).
+EnvironmentFile=-/etc/log-analyzer.env
+ExecStart=/usr/bin/node /opt/log-analyzer/bin/analyze.js --follow --state /var/lib/log-analyzer/state.json /var/log/auth.log
+# log-analyzer.config.json is read from here, if there is one.
+WorkingDirectory=/var/lib/log-analyzer
+Restart=on-failure
+RestartSec=10
+
+DynamicUser=yes
+SupplementaryGroups=adm
+StateDirectory=log-analyzer
+StateDirectoryMode=0700
+UMask=0077
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+# Not MemoryDenyWriteExecute: Node's JIT compiler needs it off.
+
+[Install]
+WantedBy=multi-user.target
