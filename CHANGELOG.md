@@ -25,6 +25,10 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
   looked like a clean one.
 - A clean report on a log with skipped lines now says it covers only the lines
   that could be read.
+- `--follow` no longer remembers an incident number for every source it has ever
+  seen, which grew without limit in a flood of addresses. It keeps 10,000, and
+  incident ids are still never reused within a run
+  ([ADR-0020](docs/adr/0020-live-incident-ids.md)).
 
 ## [1.0.1] - 2026-10-17
 
