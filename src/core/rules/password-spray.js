@@ -98,9 +98,7 @@ export function createPasswordSpray(ctx) {
         } else if (!state.finding && state.users.has(event.user)) {
           // A mistyped password, then the right one: not part of a spray.
           adjust(state, event.user, -(state.users.get(event.user) ?? 0));
-          const kept = [...state.failures].filter((f) => f.user !== event.user);
-          state.failures = new TimeWindow(state.failures.name, state.failures.maxLength, ctx.health);
-          for (const f of kept) state.failures.push(f);
+          state.failures.removeWhere((f) => f.user === event.user);
         }
         return;
       }

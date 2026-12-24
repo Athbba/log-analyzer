@@ -7,6 +7,11 @@
 // in-order input. Per IP it keeps only the failures of the last window, the
 // logins of the last window, and attacks still waiting for a login.
 //
+// One or two failures (`typoAttempts`) and then a login as the same user are a
+// typo and stop counting, unless an attack is already under way. Several people
+// behind one office address who mistype within the same ten minutes would
+// otherwise be a brute force, and a successful one at that.
+//
 // IPv6 is counted per /64 (`ipv6Prefix`): an attacker holding a /64 could
 // otherwise use a new address for every guess. The finding's `ip` is then the
 // prefix, e.g. 2001:db8:1:2::/64.
@@ -45,7 +50,7 @@ import { sourceOf } from '../net.js';
  * @returns {Rule}
  */
 export function createBruteForce(ctx) {
-  const { threshold, windowMs, limits, ipv6Prefix } = ctx.options;
+  const { threshold, windowMs, limits, ipv6Prefix, typoAttempts } = ctx.options;
   /** @type {BoundedMap<string, IpState>} */
   // An IP with an attack, or more than one recent failure, outlives one-off IPs.
   const ips = new BoundedMap('brute-force: IPs', limits.maxKeys, ctx.health, {
@@ -65,6 +70,23 @@ export function createBruteForce(ctx) {
     waiting: [],
     last: -Infinity,
   });
+
+  /**
+   * Takes a user's failures back out if they were a typo.
+   * @param {IpState} state
+   * @param {string} user
+   * @param {number} time  Of the login.
+   */
+  function forgiveTypos(state, user, time) {
+    state.window.dropBefore(time - windowMs, (f) => { state.inWindow -= f.count; });
+    // Hot failures belong to an attack.
+    if (state.unmarked < state.window.length) return;
+    let own = 0;
+    for (const f of state.window) if (f.user === user) own += f.count;
+    if (own === 0 || own > typoAttempts) return;
+    state.window.removeWhere((f) => f.user === user);
+    state.inWindow -= own;
+  }
 
   /**
    * Adds a newly hot failure to the latest attack, or starts a new one.
@@ -160,6 +182,7 @@ export function createBruteForce(ctx) {
         state.last = event.time;
         state.logins.dropBefore(event.time - windowMs);
         state.logins.push(event);
+        forgiveTypos(state, event.user, event.time);
         const stillWaiting = [];
         for (const attack of state.waiting) {
           // Checked here, not only in the sweep, so the memory limit holds

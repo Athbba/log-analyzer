@@ -227,6 +227,15 @@ export class TimeWindow {
     }
   }
 
+  /**
+   * Removes every item for which `isGone` is true. O(length).
+   * @param {(item: T) => boolean} isGone
+   */
+  removeWhere(isGone) {
+    this.#items = [...this].filter((item) => !isGone(item));
+    this.#head = 0;
+  }
+
   get length() {
     return this.#items.length - this.#head;
   }

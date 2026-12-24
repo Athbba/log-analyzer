@@ -15,6 +15,13 @@
 // this false positive. If a brute force from the IP covers the login after
 // all, it is reported, at high.
 //
+// One or two failures and then a login as the same user are a typo
+// (`typoAttempts`). They make that login a low finding, but no longer count
+// after it: in an office behind one address, a handful of people who each
+// mistype in the same half hour are not a brute force against the next one to
+// log in. Failures for anyone who hasn't logged in go on counting, and so does
+// everything before a high finding.
+//
 // Nor is a login after a few connections that merely ended before login, with
 // no wrong password logged: ssh-copy-id does that on every run, as does Ctrl+C
 // at the password prompt. They still count towards the brute-force threshold.
@@ -43,7 +50,7 @@ import { sourceOf } from '../net.js';
  * @returns {Rule}
  */
 export function createPossibleBreach(ctx) {
-  const { threshold, windowMs, lookbackMs, limits, ipv6Prefix, ignoreKeyLoginsAfterOthersFailures } = ctx.options;
+  const { threshold, windowMs, lookbackMs, limits, ipv6Prefix, ignoreKeyLoginsAfterOthersFailures, typoAttempts } = ctx.options;
   /** @type {BoundedMap<string, IpState>} */
   const ips = new BoundedMap('possible-breach: IPs', limits.maxKeys, ctx.health, {
     keep: (s) => s.failures.length > 1 || s.attacks.length > 0 || s.low.length > 0,
@@ -107,6 +114,8 @@ export function createPossibleBreach(ctx) {
       state.last = event.time;
       if (finding.severity === 'low') {
         state.low.push(finding);
+        const own = users.find((u) => u.user === event.user)?.attempts ?? 0;
+        if (own > 0 && own <= typoAttempts) state.failures.removeWhere((f) => f.user === event.user);
         const isOthersKeyLogin = ignoreKeyLoginsAfterOthersFailures && event.method === 'publickey' && !finding.sameUser;
         if (isOthersKeyLogin || !before.some((f) => f.logged)) {
           held.add(finding);
