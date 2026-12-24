@@ -75,6 +75,22 @@ test('state stays under its caps however many IPs attack, and the drops are coun
   assert.ok(engine.health.evicted['brute-force: usernames per attack'] > 0);
 });
 
+test('distributed brute force: sources beyond the cap are counted as drops, not lost silently', () => {
+  const engine = createEngine({ limits: { maxKeys: 50 } });
+  const start = Date.UTC(2026, 8, 7);
+  const drops = () => engine.health.evicted['distributed-brute-force: sources per attack'];
+  const attack = () => engine.findings().find((f) => f.rule === 'distributed-brute-force');
+  for (let i = 0; i < 50; i++) engine.push(failure(`10.0.0.${i}`, start + i * 1000));
+  assert.equal(attack()?.sourceCount, 50);
+  assert.equal(drops(), undefined, 'exactly at the cap nothing is dropped');
+
+  for (let i = 50; i < 500; i++) engine.push(failure(`10.0.${i >> 8}.${i & 255}`, start + i * 1000));
+  engine.push(failure('10.0.0.0', start + 500_000));
+  assert.equal(attack()?.sourceCount, 50);
+  assert.equal(attack()?.attempts, 501, 'attempts from dropped sources still count');
+  assert.equal(drops(), 450, 'one per failure from a source with no room; known sources are not drops');
+});
+
 test('state for IPs that have gone quiet is evicted as the log clock moves on', () => {
   const engine = createEngine({}, { keepFindings: false });
   const start = Date.UTC(2026, 8, 7);
