@@ -104,7 +104,10 @@ export function formatText({ source, stats, options, incidents, health }, { colo
 
   out.push('');
   if (incidents.length === 0) {
-    out.push(paint('green', 'No suspicious activity found.'));
+    const partial = stats.unrecognized > 0 || (health?.oversizedLines ?? 0) > 0;
+    out.push(partial
+      ? paint('yellow', 'No suspicious activity found in the lines that could be read.')
+      : paint('green', 'No suspicious activity found.'));
   } else {
     const counts = countBySeverity(incidents);
     const breakdown = SEVERITIES.filter((s) => counts[s] > 0).map((s) => `${counts[s]} ${s}`).join(', ');

@@ -6,6 +6,26 @@ All notable changes, by milestone. The format follows
 request; [SPEC.md](SPEC.md) has the acceptance criteria and
 [docs/adr/](docs/adr/) the decisions behind them.
 
+## [Unreleased]
+
+### Fixed
+
+- Attacks on servers that only accept SSH keys are detected. sshd logs no
+  `Failed …` line for a rejected key there, so connections that end before login
+  now count as one failed login each, without counting password failures twice
+  ([ADR-0019](docs/adr/0019-connections-that-end-before-login.md)). Totals of
+  failed logins can be higher than before: 138 instead of 116 on the sample
+  log, with the same incidents.
+- Gzipped logs (`auth.log.2.gz`) are now read, from a file or stdin. Before,
+  every line was skipped as unrecognized and the report ended with "No
+  suspicious activity found."
+- Input with content but no recognized line (another format, xz or zstd data, a
+  zero-filled log) is now an error with exit status 2, not a clean report with
+  exit status 0. A failed run no longer stays in the `--db` file, where it
+  looked like a clean one.
+- A clean report on a log with skipped lines now says it covers only the lines
+  that could be read.
+
 ## [1.0.1] - 2026-10-17
 
 ### Fixed
