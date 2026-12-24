@@ -208,8 +208,8 @@ moving between machines looks like.
 
 **False positives:** inherent. A user travelling, a new ISP, a new VPN exit, or
 the first few people through a new office NAT all look exactly like stolen
-credentials from the log alone. In the corpus: 20 from travel and 19 from the
-office NAT, against 24 real stolen-credential logins, all caught. None of the 39
+credentials from the log alone. In the corpus: 28 from travel and 19 from the
+office NAT, against 24 real stolen-credential logins, all caught. None of the 47
 is more than low, so none is an alert. This is why
 the rule is low or medium and never high on its own; it adds weight to an
 incident rather than being one.
@@ -244,8 +244,11 @@ breach, or a brute force, spray or distributed attack that ended in a login.
 
 **False positives:** a new laptop, a key rotation, or a second device first used
 after the learning period, at low; the same while travelling, at medium. After a
-real break-in, the user's own replacement key is reported at high too: check
-that the fingerprint is theirs.
+real break-in, the user's own new key is reported at high too: check that the
+fingerprint is theirs. In the corpus, 17 of 20 planted keys are caught, all at
+medium or high, against 40 harmless new keys: 31 at low, 8 at medium from new
+laptops first used while travelling, and 1 at high after a break-in. The 3
+missed are on an account that never logged in before.
 
 **Misses:** a stolen copy of a key the user already has (its fingerprint is the
 same; New source may see it), a planted key on an account that never logged in

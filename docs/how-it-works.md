@@ -6,7 +6,7 @@ Back to the [README](../README.md). Each rule's tuning and false positives are i
 
 ## Measured quality
 
-On a labelled corpus of 40 synthetic three-day logs (183 attacks, many deliberately below the thresholds, plus benign lookalikes) and on the Docker-lab recording, with default settings ([full results](evaluation.md), regenerated and checked by CI):
+On a labelled corpus of 40 synthetic three-day logs (203 attacks, many deliberately below the thresholds, plus benign lookalikes) and on the Docker-lab recording, with default settings ([full results](evaluation.md), regenerated and checked by CI):
 
 | Rule | Recall | Precision | Where it misses / what trips it |
 |---|---|---|---|
@@ -14,10 +14,11 @@ On a labelled corpus of 40 synthetic three-day logs (183 attacks, many deliberat
 | Password spray | 69% | 100% | misses sprays of 3–5 accounts (below the default of 6) |
 | Distributed brute force | 59% | 61% | misses 2–3 sources; trips on a misconfigured internal service, mostly at low severity (100% precision once internal networks are trusted) |
 | Possible breach (high) | 96% | 100% | misses a break-in whose lines were wiped |
-| New source | 100% | 50% | trips on travel and on the first users through an office NAT; inherent, hence never high, and low in all of these cases |
+| New source | 100% | 52% | trips on travel and on the first users through an office NAT; inherent, hence never high, and low in all of these cases |
+| New key | 85% | 30% | misses accounts that never logged in before; trips on new laptops and shared admin keys, at low severity unless the network is new too |
 | Log tampering | 96% | 76% | misses holes shorter than 2 hours; trips on maintenance downtime |
 
-Someone alerted on medium and high incidents, as with `--discord`, gets 129 alerts for these 40 logs, 1 of them false ([ADR-0022](adr/0022-fewer-false-alerts.md) has how it got down from 34).
+Someone alerted on medium and high incidents, as with `--discord`, gets 149 alerts for these 40 logs, 10 of them false. Nine of the ten are from the new-key rule, eight of those a new laptop first used while travelling, which looks the same in the log as a planted key ([ADR-0026](adr/0026-new-ssh-keys.md)). [ADR-0022](adr/0022-fewer-false-alerts.md) has how the other rules got from 34 false alerts to 1.
 
 On the lab recording every labelled attack is caught with no false positives. The corpus was written by the same person as the rules, so it can only contain cases that were thought of: these numbers show where the thresholds sit, not how the tool will do on real traffic.
 
@@ -99,7 +100,7 @@ flowchart LR
     IN["auth.log<br/>file, stdin, --follow<br/>or --journal"] --> RD["line reader<br/>length cap, rotation"]
   end
   subgraph core["Functional core (pure)"]
-    PA["parser<br/>year resolver"] --> EN["engine<br/>8 rules, bounded state"]
+    PA["parser<br/>year resolver"] --> EN["engine<br/>9 rules, bounded state"]
     EN --> INC["incidents<br/>with ATT&CK labels"]
   end
   RD --> PA
@@ -171,6 +172,7 @@ More than 260 tests using Node's built-in `node:test`. Run them with `npm test`.
 - `test/rules.test.js`: the newer rules, each with what it must catch and the lookalikes it must not: scanner noise and office-NAT typos for spraying; roaming users, nonexistent accounts and IPv6 address rotation for distributed attacks; learning, first logins, shared and trusted networks for new sources; NTP steps and DST for tampering.
 - `test/config.test.js`: the config file round trip, rejection of typos and wrong types, flags overriding the file, and the IP and network helpers.
 - `test/follow.test.js`: the follower on real files: partial lines, rotation by rename, copytruncate, truncation, a file that disappears.
+- `test/new-key.test.js`: SSH keys new for a user: severity by network and by earlier break-ins, shared keys, learning, limits, restarts, and a planted key from raw log lines to stored evidence.
 - `test/live-incidents.test.js`, `test/live.test.js`: incident events (one opened, one escalated), shutdown, truncation as tampering, the CLI with `--follow --json` and SIGTERM, `--discord` with the URL from `.env`, and a 100,000-line soak run with state bounded.
 - `test/resume.test.js`: restarting with `--state`: missed lines, attacks that span the restart, rotated, copied, gzipped and truncated logs, and SIGTERM and SIGKILL through the CLI.
 - `test/several-files.test.js`: a log split by logrotate, in any order, across New Year, and with files that are unreadable or there twice.
@@ -239,7 +241,7 @@ The plan and the reasoning behind it live in [SPEC.md](../SPEC.md) (goals, non-g
 ```text
 bin/analyze.js                  command line: options, reading the file or stdin, exit codes
 src/core/                       the pure core: parser, year inference, engine, rules, incidents, ATT&CK mapping
-src/core/rules/                 one file per detection (eight rules)
+src/core/rules/                 one file per detection (nine rules)
 src/io/                         reading lines from files and stdin; the streaming analysis
 src/io/follow.js, src/io/live.js  following a log through rotation; live mode
 src/io/state.js, rotated.js     carrying on after a restart: the state file, finding the position again

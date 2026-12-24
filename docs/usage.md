@@ -98,10 +98,10 @@ sudo node bin/analyze.js --follow --state /var/lib/log-analyzer/state.json /var/
 
 - Lines written while it was down are analyzed, also if the log was rotated since (renamed, copied, or gzipped).
 - An attack that spans the restart is still one attack: guesses on both sides add up, and an incident already reported is only reported again if it escalates.
-- The networks each user logs in from stay known, so the new-source rule doesn't learn for another 24 hours.
+- The networks and SSH keys each user logs in with stay known, so the new-source and new-key rules don't learn for another 24 hours.
 - If the log was cut short in the meantime without being rotated, that is reported as tampering. If the saved position can't be found at all, the log is read from its start, with a notice.
 
-The file holds usernames and networks but no log lines, and only its owner can read it. After a crash (rather than a stop), the last few seconds may be reported twice. A damaged state file is an error; delete it to start over. How it works and its limits: [ADR-0021](adr/0021-surviving-a-restart.md).
+The file holds usernames, networks and SSH key fingerprints but no log lines, and only its owner can read it. After a crash (rather than a stop), the last few seconds may be reported twice. A damaged state file is an error; delete it to start over. How it works and its limits: [ADR-0021](adr/0021-surviving-a-restart.md).
 
 #### Running as a service
 
@@ -202,6 +202,7 @@ Rules:
   password spray   6+ real accounts from one source within 1h, at most 2 tries each
   distributed      one account guessed from 4+ sources (8+ failures) within 1h
   new source       a login from a network the user hasn't logged in from before (after 24h of learning)
+  new key          a login with an SSH key the user hasn't used before (after 24h of learning)
   log tampering    no lines for 2h, time going back 5m+, NUL bytes, or truncation
 
 HIGH    198.51.100.23
