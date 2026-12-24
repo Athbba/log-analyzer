@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { TECHNIQUES, techniquesFor, withAttack } from '../src/core/attack.js';
+import { TECHNIQUES, techniqueUrl, techniquesFor, withAttack } from '../src/core/attack.js';
 import { LABELS, attackLine } from '../src/report.js';
 import { createJsonLinesSink } from '../src/io/sinks/terminal.js';
 
@@ -115,4 +115,10 @@ test('a stored finding with an unknown or inherited rule name gets no techniques
     assert.deepEqual(techniquesFor(/** @type {any} */ ({ ...base, rule })), [], rule);
   }
   assert.equal(attackLine(change(false, [])), '');
+});
+
+test('each technique has its tactic and its page on attack.mitre.org', () => {
+  assert.equal(techniqueUrl('T1110.003'), 'https://attack.mitre.org/techniques/T1110/003/');
+  assert.equal(techniqueUrl('T1136'), 'https://attack.mitre.org/techniques/T1136/');
+  for (const [id, { tactics }] of Object.entries(TECHNIQUES)) assert.ok(tactics.length > 0 && tactics.every((t) => /^[A-Z][a-z]+( [A-Z][a-z]+)*$/.test(t)), id);
 });

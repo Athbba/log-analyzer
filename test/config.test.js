@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { formatDuration, parseConfig, parseDuration, toConfig } from '../src/core/config.js';
+import { formatDuration, parseConfig, parseDuration, parseHours, parseSize, SHELL_DEFAULTS, toConfig } from '../src/core/config.js';
 import { networkMatcher, parseCidr, parseIp, prefixOf, sourceOf } from '../src/core/net.js';
 import { resolveOptions } from '../src/core/options.js';
 
@@ -64,6 +64,36 @@ test('config: durations need a unit, so seconds and milliseconds cannot be mixed
   assert.deepEqual(['90s', '10m', '1h', '7d'].map(parseDuration), [90_000, 600_000, 3_600_000, 604_800_000]);
   assert.deepEqual(['10', '0m', '1.5h', 600, '-1m'].map(parseDuration), [null, null, null, null, null]);
   assert.deepEqual([90_000, 600_000, 7_200_000, 172_800_000].map(formatDuration), ['90s', '10m', '2h', '2d']);
+});
+
+test('config: each kind of value is checked at its limits', () => {
+  /** @type {[string, string, unknown[], unknown[], string][]} */
+  const cases = [
+    ['passwordSpray', 'enabled', [true, false], ['true', 1, null], 'true or false'],
+    ['newSource', 'prefixV4', [1, 32], [0, 33, 1.5, '24', null], 'a whole number from 1 to 32'],
+    ['unusualHour', 'night', ['1-5', '22-6', '0-24', '23-24'], ['5-5', '24-3', '1-25', '1', 'x1-5', '1-5x', 15, null], 'two different hours like "1-5" or "22-6"'],
+    ['storage', 'keep', ['1d', '24h', null], ['23h', 'x', 5], 'at least one day, like "90d", or null to keep everything'],
+    ['storage', 'maxSize', ['10MB', '1GB', null], ['9MB', '10KB', 10, 'x10MB', '10MBs'], 'a size of at least 10MB, like "500MB" or "2GB", or null for no limit'],
+    ['accountChange', 'adminGroups', [[], ['sudo', 'my.admins-1']], ['sudo', [1], ['a b'], ['sudo', '']], 'a list of group names'],
+    ['distributedBruteForce', 'ignoreUsers', [[], ['root', 'x$']], ['root', [1], ['a b'], [' a'], ['a ']], 'a list of usernames'],
+    ['discord', 'minSeverity', ['high', 'medium', 'low'], ['HIGH', '', null], '"high", "medium" or "low"'],
+  ];
+  for (const [section, key, good, bad, expected] of cases) {
+    for (const value of good) assert.deepEqual(parseConfig({ [section]: { [key]: value } }).errors, [], `${section}.${key} ${JSON.stringify(value)}`);
+    for (const value of bad) assert.deepEqual(parseConfig({ [section]: { [key]: value } }).errors, [`"${section}.${key}" must be ${expected}`], `${section}.${key} ${JSON.stringify(value)}`);
+  }
+  assert.deepEqual(['10MB', '3GB', '9MB', '0GB', 'GB', 5].map(parseSize), [10 << 20, 3 * 2 ** 30, null, null, null, null]);
+  assert.deepEqual(['1-5', '22-6', '7-7'].map(parseHours), [[1, 5], [22, 6], null]);
+});
+
+test('config: written out in full, it reads back the same, whatever the settings', () => {
+  const written = toConfig(resolveOptions(), { ...SHELL_DEFAULTS, storage: { keepMs: 90 * 86_400_000, maxBytes: 500 << 20 } });
+  assert.deepEqual(written.storage, { keep: '90d', maxSize: '500MB' });
+  assert.deepEqual(parseConfig(written).errors, []);
+  // Every section says something: none is left empty.
+  for (const [section, value] of Object.entries(written)) {
+    if (typeof value === 'object' && !Array.isArray(value)) assert.notDeepEqual(value, {}, section);
+  }
 });
 
 test('CLI: --config is read, flags override it, and a bad file exits 2', () => {

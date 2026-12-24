@@ -1,0 +1,89 @@
+// Which messages count, exactly. sshd, sudo and the account tools quote text an
+// attacker chose, so a message only counts when all of it has the known form:
+// the same words in the middle of another message mean nothing.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createParser } from '../src/core/parse.js';
+
+const parse = (/** @type {string} */ line) => createParser({ year: 2026, now: 0 }).read(line, 1);
+const at = (/** @type {string} */ rest) => parse(`Sep  7 03:12:46 web01 ${rest}`).event;
+
+/** One message of each kind that counts, with what may not follow it. */
+const MESSAGES = [
+  ['sshd[1]', 'Failed password for root from 192.0.2.1 port 22 ssh2', 'failure'],
+  ['sshd-auth[1]', 'Failed publickey for root from 192.0.2.1 port 22', 'failure'],
+  ['sshd-session[1]', 'Accepted password for root from 192.0.2.1 port 22 ssh2', 'success'],
+  ['sshd[1]', 'Accepted publickey for root from 192.0.2.1 port 22', 'success'],
+  ['sshd[1]', 'Connection closed by authenticating user root 192.0.2.1 port 22 [preauth]', 'failure'],
+  ['sshd[1]', 'Connection reset by invalid user x 192.0.2.1 port 22', 'failure'],
+  ['sshd[1]', 'Disconnected from authenticating user root 192.0.2.1 port 22 [preauth]', 'failure'],
+  ['sshd[1]', 'error: maximum authentication attempts exceeded for root from 192.0.2.1 port 22 ssh2 [preauth]', 'failure'],
+  ['sshd[1]', 'maximum authentication attempts exceeded for invalid user x from 192.0.2.1 port 22 ssh2', 'failure'],
+  ['sshd[1]', 'message repeated 12 times: [ Failed password for root from 192.0.2.1 port 22 ssh2]', 'failure'],
+  ['sshd[1]', 'pam_unix(sshd:session): session closed for user root', 'logout'],
+  ['useradd[1]', 'new user: name=eve, UID=1001, GID=1001, home=/home/eve, shell=/bin/sh, from=none', 'account'],
+  ['usermod[1]', "add 'eve' to group 'sudo'", 'account'],
+  ['gpasswd[1]', 'user eve added by root to group sudo', 'account'],
+];
+
+test('each message counts as it is, and not with other text before or after it', () => {
+  for (const [program, message, type] of MESSAGES) {
+    assert.equal(at(`${program}: ${message}`)?.type, type, message);
+    assert.equal(at(`${program}: fatal: ${message}`), null, `before: ${message}`);
+    // The line about a new user goes on after what is read from it.
+    if (program !== 'useradd[1]') assert.equal(at(`${program}: ${message} and more`), null, `after: ${message}`);
+  }
+});
+
+test('sudo: the user is read from the start of the message, and only from commands that ran', () => {
+  const command = 'TTY=pts/0 ; PWD=/root ; USER=root ; COMMAND=/usr/bin/id -u';
+  for (const [message, user] of [[`  alice : ${command}`, 'alice'], [`alice : PWD=/ ; COMMAND=/usr/bin/id -u`, 'alice']]) {
+    const event = at(`sudo: ${message}`);
+    assert.deepEqual(event?.type === 'sudo' && [event.user, event.command], [user, '/usr/bin/id -u']);
+  }
+  for (const message of [`bad alice : ${command}`, `alice : command not allowed ; ${command}`, 'alice : TTY=pts/0 ; PWD=/root ; USER=root']) {
+    assert.equal(at(`sudo: ${message}`), null, message);
+  }
+});
+
+test('a message counts only from the program that writes it', () => {
+  assert.equal(at('CRON[1]: Accepted password for root from 192.0.2.1 port 22 ssh2'), null);
+  assert.equal(at('my sshd[1]: Accepted password for root from 192.0.2.1 port 22 ssh2'), null);
+  assert.equal(at('sshd[1]: new user: name=eve, UID=1001, GID=1001'), null);
+  assert.equal(at('useradd[1]: Accepted password for root from 192.0.2.1 port 22 ssh2'), null);
+  assert.equal(at('no program here'), null);
+});
+
+test('the timestamp has to be at the start of the line, and whole', () => {
+  const rest = 'web01 sshd[1]: Accepted password for root from 192.0.2.1 port 22 ssh2';
+  for (const good of ['Sep  7 03:12:46', 'Sep 17 03:12:46', '2026-09-07T03:12:46Z', '2026-09-07T03:12:46', '2026-09-07T03:12:46.1+0200', '2026-09-07T03:12:46.123456-11:30']) {
+    assert.equal(parse(`${good} ${rest}`).event?.type, 'success', good);
+    assert.deepEqual(parse(`x${good} ${rest}`), { event: null, info: null }, `x${good}`);
+  }
+  for (const bad of ['Foo  7 03:12:46', 'Sep  7 3:12:46', '2026-9-07T03:12:46Z', '2026-09-07T03:12:46.Z', '2026-09-07 03:12:46']) {
+    assert.deepEqual(parse(`${bad} ${rest}`), { event: null, info: null }, bad);
+  }
+});
+
+test('the run\'s first and last time do not depend on the order of the lines', () => {
+  const line = (/** @type {number} */ day) => `2026-09-0${day}T00:00:00Z web01 CRON[1]: x`;
+  for (const order of [[1, 2, 3], [3, 2, 1], [2, 3, 1], [2, 1, 3]]) {
+    const parser = createParser({ now: 0 });
+    order.forEach((day, i) => parser.parse(line(day), i + 1));
+    assert.deepEqual([parser.stats.first, parser.stats.last], [Date.UTC(2026, 8, 1), Date.UTC(2026, 8, 3)]);
+    parser.resetStats();
+    assert.deepEqual(parser.stats, { lines: 0, unrecognized: 0, failures: 0, successes: 0, first: null, last: null });
+  }
+});
+
+test('a line that is only NUL bytes is damage at the time of the line before it', () => {
+  const parser = createParser({ year: 2026, now: 0 });
+  assert.deepEqual(parser.read('\0\0', 1), { event: null, info: null }, 'nothing to go by yet');
+  parser.read('2026-09-07T03:12:46Z web01 CRON[1]: x', 2);
+  const damaged = { event: null, info: { time: Date.UTC(2026, 8, 7, 3, 12, 46), line: 3, offsetMinutes: null, hasNul: true } };
+  assert.deepEqual(parser.read('\0\0', 3), damaged);
+  assert.deepEqual(parser.read('\0garbage', 3), damaged);
+  assert.deepEqual(parser.read('', 4), { event: null, info: null });
+  assert.deepEqual(parser.read('garbage', 5), { event: null, info: null });
+});
