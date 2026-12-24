@@ -98,3 +98,53 @@ test('a new kind of finding in an open incident is marked firstSeen, an update t
   assert.deepEqual(tracker.onFinding(spray, true).map((e) => [e.type, e.firstSeen]), [['updated', true]]);
   assert.deepEqual(tracker.onFinding(brute, false).map((e) => [e.type, e.firstSeen]), [['updated', false]]);
 });
+
+/** A low finding from `ip`, enough to open an incident. @returns {import('../src/types.js').Finding} */
+const oddHour = (ip, time) => ({ rule: 'unusual-hour', severity: 'low', ip, time, user: 'u', method: 'password' });
+
+test('incident numbers are remembered for a capped number of sources, least recently opened forgotten first', () => {
+  const tracker = createIncidentTracker({ maxOpen: 1, maxNumbered: 3 });
+  const open = (ip) => tracker.onFinding(oddHour(ip, T0)).find((e) => e.type === 'opened')?.incident.id;
+  assert.equal(open('192.0.2.1'), 'ip 192.0.2.1 #1');
+  open('192.0.2.2');
+  open('192.0.2.3');
+  assert.equal(open('192.0.2.1'), 'ip 192.0.2.1 #2');
+  assert.equal(tracker.numbered(), 3);
+  open('192.0.2.4'); // over the cap: 192.0.2.2 (at #1) goes, not 192.0.2.1 (at #2), which was back since
+  assert.equal(tracker.numbered(), 3);
+  // A source not remembered is numbered after the highest forgotten number, #1.
+  assert.equal(open('192.0.2.5'), 'ip 192.0.2.5 #2');
+  assert.equal(open('192.0.2.1'), 'ip 192.0.2.1 #3');
+
+  for (let i = 0; i < 50_000; i++) tracker.onFinding(oddHour(`10.${i >> 16}.${(i >> 8) & 255}.${i & 255}`, T0));
+  assert.equal(tracker.numbered(), 3);
+  assert.equal(tracker.size(), 1);
+});
+
+test('the default caps hold in a flood of distinct sources', () => {
+  const tracker = createIncidentTracker({ maxOpen: 100 });
+  for (let i = 0; i < 50_000; i++) tracker.onFinding(oddHour(`10.${i >> 16}.${(i >> 8) & 255}.${i & 255}`, T0));
+  assert.equal(tracker.size(), 100);
+  assert.equal(tracker.numbered(), 10_000);
+});
+
+test('no incident id is ever used twice in a run, even after its source was forgotten', () => {
+  // maxOpen > maxNumbered: sources are also forgotten while their incident is open.
+  for (const maxOpen of [1, 2, 5]) {
+    const tracker = createIncidentTracker({ maxOpen, maxNumbered: 2, idleMs: 7 * MIN });
+    const ids = new Set();
+    let opened = 0;
+    for (let i = 0; i < 2000; i++) {
+      const time = T0 + i * MIN;
+      tracker.advance(time);
+      // Sources come back at uneven intervals, some often and some rarely.
+      for (const { type, incident } of tracker.onFinding(oddHour(`192.0.2.${(i * i) % 11}`, time))) {
+        if (type !== 'opened') continue;
+        opened++;
+        ids.add(incident.id);
+      }
+    }
+    assert.ok(opened > 100, `only ${opened} incidents opened`);
+    assert.equal(ids.size, opened, `maxOpen ${maxOpen}: an id was reused`);
+  }
+});
