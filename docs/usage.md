@@ -34,7 +34,7 @@ Options:
   -h, --help          Show this help
 ```
 
-The exit status is 0 if nothing high-severity was found, 1 if something was, and 2 for bad arguments, a bad config file, or an unreadable log, so the tool can gate a cron job or CI step.
+The exit status is 0 if nothing high-severity was found, 1 if something was, and 2 for bad arguments, a bad config file, or a log that can't be read, so the tool can gate a cron job or CI step. A log with content but no line in a recognized format counts as unreadable; an empty one doesn't, since logrotate leaves those behind.
 
 ### Configuration
 
@@ -119,7 +119,7 @@ in full but only 500 are displayed; the chart shows at most 40 priority incident
 - IPv6 addresses, Windows (CRLF) line endings, and input from stdin.
 - **Spoofed usernames.** Usernames come from the attacker and can contain text like `from 10.0.0.1 port 22`. The parser always takes the *last* `from … port …` on the line, which sshd itself writes.
 - **Gzipped logs**, from a file or stdin (not with `--follow`). They are recognized by their content, not their name. A cut-off gzip file is an error rather than a report on its first part.
-- Lines in no recognized format are counted and reported, not treated as errors.
+- Lines in no recognized format are counted and reported, not treated as errors, unless no line at all is recognized. A clean report on a log with skipped lines says "No suspicious activity found in the lines that could be read."
 - **Hostile input.** Lines over 8 KiB are skipped and counted rather than buffered; sshd's own lines are far shorter. Every log-derived field in the terminal report is escaped, so a forged line can't send terminal escape sequences, fake extra report lines with newlines, or reorder text with Unicode bidi overrides. Adversarial lines of 7–8 KB parse in well under 5 ms each, and a test enforces that.
 
 ## The full report for the sample log
