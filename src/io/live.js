@@ -29,6 +29,7 @@ import { JOURNAL, toSaved } from './state.js';
  * @property {string} name
  * @property {(event: IncidentEvent) => void} [onIncident]  Must return quickly.
  * @property {(message: string) => void} [onNotice]  Things about the input: rotation, a missing file.
+ * @property {() => void} [onIdle]  Caught up with the log; called before the state is saved.
  * @property {(deadlineMs?: number) => Promise<unknown>} [close]
  */
 
@@ -69,6 +70,20 @@ export function startLive({ path = JOURNAL, journal, sinks, options = {}, year, 
         } catch (err) {
           console.error(`${sink.name}: ${errorMessage(err)}`);
         }
+      }
+    }
+  };
+  /** What each sink's last onIdle threw: a full disk fails every time, and is said once. */
+  /** @type {Map<string, string>} */
+  const idleErrors = new Map();
+  const idle = () => {
+    for (const sink of sinks) {
+      try {
+        sink.onIdle?.();
+        idleErrors.delete(sink.name);
+      } catch (err) {
+        if (idleErrors.get(sink.name) !== errorMessage(err)) console.error(`${sink.name}: ${errorMessage(err)}`);
+        idleErrors.set(sink.name, errorMessage(err));
       }
     }
   };
@@ -138,6 +153,7 @@ export function startLive({ path = JOURNAL, journal, sinks, options = {}, year, 
         }
         case 'idle':
           flush();
+          idle();
           if (Date.now() - lastCheckpoint >= checkpointMs) await checkpoint();
           isReady();
           break;
@@ -177,6 +193,7 @@ export function startLive({ path = JOURNAL, journal, sinks, options = {}, year, 
       }
     }
     flush();
+    idle();
     await checkpoint();
     dispatch(tracker.closeAll());
     const reports = await Promise.all(sinks.map((s) => s.close?.(closeDeadlineMs)));

@@ -39,6 +39,9 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
 
 ### Fixed
 
+- `--follow --db` writes to the database whenever it has caught up with the log.
+  It used to wait for 5,000 lines or a clean stop, so the dashboard lagged, and
+  a crash lost lines that the state file counted as read.
 - Attacks on servers that only accept SSH keys are detected. sshd logs no
   `Failed …` line for a rejected key there, so connections that end before login
   now count as one failed login each, without counting password failures twice

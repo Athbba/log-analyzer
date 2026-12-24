@@ -227,7 +227,7 @@ async function follow(path, alerts) {
   const stored = beginStoredRun('follow', sourceName);
   if (store && stored) {
     const db = store;
-    sinks.push({ name: 'sqlite', onIncident: (event) => db.saveLiveEvent(stored.run, event), close: async () => db.flush() });
+    sinks.push({ name: 'sqlite', onIncident: (event) => db.saveLiveEvent(stored.run, event), onIdle: () => db.flush(), close: async () => db.flush() });
   }
   const live = startLive({
     path, journal: values.journal ? {} : undefined, sinks, options, year, fromStart: values['from-start'] ?? false,
