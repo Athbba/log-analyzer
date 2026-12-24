@@ -17,7 +17,7 @@ import { startLive } from '../src/io/live.js';
 import { loadState, saveState } from '../src/io/state.js';
 import { openStore } from '../src/io/store.js';
 
-/** @typedef {import('../src/io/state.js').SavedState} SavedState */
+/** @typedef {import('../src/io/state.js').SavedState & { position: import('../src/io/state.js').Position }} SavedState */
 
 const BIN = fileURLToPath(new URL('../bin/analyze.js', import.meta.url));
 const SAMPLE = readFileSync(new URL('../samples/auth.log', import.meta.url), 'utf8').trimEnd().split('\n');
@@ -58,7 +58,7 @@ async function run(file, saved, { during, ...settings } = {}) {
   const live = startLive({
     path: file, pollMs: 5, fromStart: true, checkpointMs: 0,
     tap: ({ text }) => texts.push(text),
-    state: { saved, save: (s) => { states.push(structuredClone(s)); } },
+    state: { saved, save: (s) => { states.push(/** @type {SavedState} */ (structuredClone(s))); } },
     sinks: [{
       name: 'recorder',
       onIncident: (e) => {

@@ -13,6 +13,7 @@ node bin/analyze.js samples/auth.log --json     # machine-readable output
 sudo cat /var/log/auth.log | node bin/analyze.js -   # read from stdin
 sudo node bin/analyze.js /var/log/auth.log.2.gz      # rotated logs, gzipped or not
 sudo node bin/analyze.js --follow /var/log/auth.log  # watch live, report incidents as they happen
+sudo node bin/analyze.js --journal --follow          # the same without an auth.log (Debian 12 and later)
 npm test                                        # run the tests
 npm run generate-sample                         # rebuild samples/auth.log
 ```
@@ -21,6 +22,7 @@ npm run generate-sample                         # rebuild samples/auth.log
 Options:
   --json              Print the results as JSON (with --follow: one JSON object per line)
   --follow            Keep watching the log, through rotation, and report incidents as they happen
+  --journal           Read the systemd journal instead of a file, for servers without an auth.log
   --from-start        With --follow, read what is already in the file first
   --state <file>      With --follow, remember the position and what was learned in this file, and
                       carry on from there after a restart (--from-start then only applies the first time)
@@ -37,6 +39,17 @@ Options:
 ```
 
 The exit status is 0 if nothing high-severity was found, 1 if something was, and 2 for bad arguments, a bad config file, or a log that can't be read, so the tool can gate a cron job or CI step. A log with content but no line in a recognized format counts as unreadable; an empty one doesn't, since logrotate leaves those behind.
+
+### Servers without an auth.log
+
+Debian 12 and later log only to the systemd journal unless rsyslog is installed. `--journal` reads it, for a report or with `--follow` and `--state`, exactly like a file:
+
+```sh
+sudo node bin/analyze.js --journal
+sudo node bin/analyze.js --journal --follow --state /var/lib/log-analyzer/state.json
+```
+
+It needs `journalctl`, and either root or a user in the `systemd-journal` group. If it can't read all of the journal it stops with an error (exit 2). One thing is better than with a file: the journal records who really sent a message, so a login line forged by a local user is ignored. How it works and its limits: [ADR-0023](adr/0023-reading-the-systemd-journal.md).
 
 ### Configuration
 
@@ -92,6 +105,8 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now log-analyzer
 journalctl -u log-analyzer -f    # the incidents
 ```
+
+On a server without an `auth.log`, use the `--journal` line in the unit instead.
 
 The first start begins at the end of the log. For Discord alerts, add `--discord` to `ExecStart` and put `DISCORD_WEBHOOK_URL=…` in `/etc/log-analyzer.env`, owned by root with mode 0600.
 

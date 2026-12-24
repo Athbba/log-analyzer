@@ -17,11 +17,12 @@ import { analyzeStream } from '../src/io/analyze-stream.js';
 import { errorMessage, fail } from '../src/io/cli.js';
 import { ConfigError, DEFAULT_CONFIG_PATH, loadConfig } from '../src/io/config.js';
 import { gunzipIfNeeded } from '../src/io/gunzip.js';
+import { readJournal } from '../src/io/journal.js';
 import { startLive } from '../src/io/live.js';
 import { looksRotated } from '../src/io/rotated.js';
 import { createDiscordSink } from '../src/io/sinks/discord.js';
 import { createJsonLinesSink, createTerminalSink } from '../src/io/sinks/terminal.js';
-import { loadState, saveState } from '../src/io/state.js';
+import { JOURNAL, loadState, saveState } from '../src/io/state.js';
 import { duration, formatJson, formatText } from '../src/report.js';
 
 /** @typedef {import('../src/types.js').AnalyzerOptions} AnalyzerOptions */
@@ -30,6 +31,7 @@ import { duration, formatJson, formatText } from '../src/report.js';
 
 const USAGE = `Usage: node bin/analyze.js [options] <auth.log | ->
        node bin/analyze.js --follow [options] <auth.log>
+       node bin/analyze.js --journal [--follow] [options]
 
 Finds SSH brute force, password spraying, distributed attacks on one account,
 logins that follow failed attempts, logins from new networks or at unusual
@@ -39,6 +41,7 @@ the log from stdin. Gzipped logs (auth.log.2.gz) are read too.
 Options:
   --json              Print the results as JSON (with --follow: one JSON object per line)
   --follow            Keep watching the log, through rotation, and report incidents as they happen
+  --journal           Read the systemd journal instead of a file, for servers without an auth.log
   --from-start        With --follow, read what is already in the file first
   --state <file>      With --follow, remember the position and what was learned in this file, and
                       carry on from there after a restart (--from-start then only applies the first time)
@@ -56,6 +59,8 @@ Options:
 
 Exit status: 0 if nothing high-severity was found (or --follow was stopped),
 1 if something was, 2 on error.`;
+
+const JOURNAL_HINT = ' (a server without rsyslog has no auth.log: use --journal)';
 
 /**
  * @param {string} message
@@ -101,12 +106,18 @@ if (values['print-config']) {
   console.log(JSON.stringify(toConfig(resolveOptions(options), config.settings), null, 2));
   process.exit(0);
 }
-if (positionals.length !== 1) usageError('give exactly one log file, or - for stdin');
+if (values.journal) {
+  if (positionals.length > 0) usageError('--journal reads the systemd journal, not a file');
+  if (values.year !== undefined) usageError('--year is for log files; the journal knows the year');
+} else if (positionals.length !== 1) {
+  usageError('give exactly one log file, or - for stdin (or --journal)');
+}
 if (values.year !== undefined && !/^\d{4}$/.test(values.year)) usageError('--year must be a four-digit year');
 if (values['from-start'] && !values.follow) usageError('--from-start only makes sense with --follow');
 if (values.state !== undefined && !values.follow) usageError('--state only makes sense with --follow');
 const year = values.year === undefined ? undefined : Number(values.year);
-const source = positionals[0];
+const source = values.journal ? JOURNAL : positionals[0];
+const sourceName = values.journal ? 'systemd journal' : source === '-' ? 'stdin' : source;
 
 /** @type {ReturnType<typeof createDiscordSink> | null} */
 let discord = null;
@@ -176,7 +187,7 @@ function finishStoredRun(stored, totals) {
  * @param {string} log
  */
 function openState(file, log) {
-  if (looksRotated(file, log)) {
+  if (log !== JOURNAL && looksRotated(file, log)) {
     fail(`the state file can't be named like a rotated copy of the log (${file})`);
   }
   let saved;
@@ -209,13 +220,13 @@ async function follow(path, alerts) {
   const sinks = [values.json ? createJsonLinesSink({ write }) : createTerminalSink({ write, color: useColor() })];
   if (alerts) sinks.push(alerts);
   const state = values.state === undefined ? undefined : openState(values.state, path);
-  const stored = beginStoredRun('follow', path);
+  const stored = beginStoredRun('follow', sourceName);
   if (store && stored) {
     const db = store;
     sinks.push({ name: 'sqlite', onIncident: (event) => db.saveLiveEvent(stored.run, event), close: async () => db.flush() });
   }
   const live = startLive({
-    path, sinks, options, year, fromStart: values['from-start'] ?? false,
+    path, journal: values.journal ? {} : undefined, sinks, options, year, fromStart: values['from-start'] ?? false,
     pollMs: config.settings.live.pollMs, idleMs: config.settings.live.idleMs, tap: stored?.tap, state,
   });
   let stopping = false;
@@ -227,12 +238,13 @@ async function follow(path, alerts) {
       void live.stop();
     });
   }
-  if (!values.json) console.error(`following ${path} (Ctrl+C to stop)`);
+  if (!values.journal && !existsSync(path)) console.error(`note: ${path} does not exist yet; waiting for it${JOURNAL_HINT}`);
+  if (!values.json) console.error(`following ${sourceName} (Ctrl+C to stop)`);
   let result;
   try {
     result = await live.done;
   } catch (err) {
-    fail(`can't follow ${path}: ${errorMessage(err)}`);
+    fail(`can't follow ${sourceName}: ${errorMessage(err)}`);
   }
   const report = alerts ? result.sinks[1] : null;
   finishStoredRun(stored, { stats: result.stats, health: result.health });
@@ -246,7 +258,7 @@ async function follow(path, alerts) {
  */
 async function analyzeOnce(path, alerts) {
   let analysis;
-  const name = path === '-' ? 'stdin' : path;
+  const name = sourceName;
   const stored = beginStoredRun('file', name);
   /** @param {string} message @returns {never} */
   const abandon = (message) => {
@@ -259,7 +271,8 @@ async function analyzeOnce(path, alerts) {
   try {
     analysis = await analyzeStream(await openInput(path), { options, year, tap: stored?.tap });
   } catch (err) {
-    return abandon(`can't read ${path}: ${errorMessage(err)}`);
+    const isMissing = /** @type {NodeJS.ErrnoException} */ (err)?.code === 'ENOENT';
+    return abandon(`can't read ${name}: ${errorMessage(err)}${isMissing ? JOURNAL_HINT : ''}`);
   }
   if (analysis.unreadable) {
     abandon(`can't analyze ${name}: no line is in a recognized syslog format (is it an auth.log, plain or gzipped?)`);
@@ -302,6 +315,7 @@ function readArgs() {
       options: {
         json: { type: 'boolean' },
         follow: { type: 'boolean' },
+        journal: { type: 'boolean' },
         'from-start': { type: 'boolean' },
         state: { type: 'string' },
         discord: { type: 'boolean' },
@@ -324,6 +338,7 @@ function readArgs() {
 
 /** @param {string} path */
 async function openInput(path) {
+  if (path === JOURNAL) return readJournal();
   if (path === '-') return gunzipIfNeeded(process.stdin);
   // Opening first makes a missing file fail here, with a clear message.
   const file = await open(path);

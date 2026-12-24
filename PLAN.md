@@ -117,6 +117,10 @@ having looked, or having missed the attack.
 - [x] Typos behind one address, expired credentials on internal hosts, moves between internal networks ([ADR-0022](docs/adr/0022-fewer-false-alerts.md)). *Check: 1 of 129 alerts false, the same 129 attacks alerted on, no rule's recall lower; 17 planted bugs caught.*
 - [ ] Precision on public SSH logs, not kept in the repository.
 
+## Real server setups (`claude/server-setups-*`)
+
+- [x] `--journal`: read and follow the systemd journal ([ADR-0023](docs/adr/0023-reading-the-systemd-journal.md)). *Check: hostile entries, restarts and unreadable journals against a stand-in; `scripts/journal-check.js` against a real journal in CI.*
+
 ## Deferred
 
 - [ ] Dashboard sorting, pagination past the caps, exports, a per-source page, run comparison, a manual theme switch. *Check: each its own tested change.*

@@ -21,23 +21,31 @@ const VERSION = 1;
  * @property {string} tail  Hash of the bytes just before `offset` (io/rotated.js).
  */
 
+/** @typedef {import('./journal.js').JournalPosition} JournalPosition */
+
+/** Stands for the systemd journal where a log's path is expected. No path resolves to it. */
+export const JOURNAL = 'journal:';
+
 /**
  * @typedef {object} LiveState
- * @property {Position} position
+ * @property {Position | JournalPosition} position  Which one depends on the log.
  * @property {number} lastTime  Log time of the last line read, ms.
  * @property {Record<string, unknown>} rules  What rules saved, by rule name.
  */
 
 /** @typedef {LiveState & { version: number, log: string, savedAt: number }} SavedState */
 
+/** @param {string} log */
+const idOf = (log) => (log === JOURNAL ? log : resolve(log));
+
 /**
  * Completes a state for saving.
- * @param {string} log  The log it belongs to.
+ * @param {string} log  The log it belongs to: a path, or JOURNAL.
  * @param {LiveState} state
  * @returns {SavedState}
  */
 export function toSaved(log, state) {
-  return { version: VERSION, log: resolve(log), savedAt: Date.now(), ...state };
+  return { version: VERSION, log: idOf(log), savedAt: Date.now(), ...state };
 }
 
 /**
@@ -62,7 +70,7 @@ export function loadState(path, log) {
   if (!isState(state)) {
     throw new Error(`state file ${path} is damaged or from another version; delete it to start over (at the end of the log, or with --from-start)`);
   }
-  if (state.log !== resolve(log)) throw new Error(`state file ${path} is for ${state.log}, not ${resolve(log)}`);
+  if (state.log !== idOf(log)) throw new Error(`state file ${path} is for ${state.log}, not ${idOf(log)}`);
   return state;
 }
 
@@ -91,5 +99,7 @@ function isState(s) {
   const isOffset = (/** @type {unknown} */ n) => Number.isSafeInteger(n) && /** @type {number} */ (n) >= 0;
   return s?.version === VERSION && typeof s.log === 'string' && Number.isFinite(s.savedAt) && Number.isFinite(s.lastTime)
     && typeof s.rules === 'object' && s.rules !== null
-    && typeof p?.inode === 'string' && typeof p.tail === 'string' && isOffset(p.start) && isOffset(p.offset) && p.start <= p.offset;
+    && (s.log === JOURNAL
+      ? typeof p?.cursor === 'string' && /^[\x21-\x7e]{1,1000}$/.test(p.cursor) && isOffset(p.time) && isOffset(p.since)
+      : typeof p?.inode === 'string' && typeof p.tail === 'string' && isOffset(p.start) && isOffset(p.offset) && p.start <= p.offset);
 }

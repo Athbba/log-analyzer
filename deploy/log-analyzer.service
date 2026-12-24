@@ -6,13 +6,16 @@
 [Unit]
 Description=SSH auth log analyzer (live mode)
 Documentation=https://github.com/Athbba/log-analyzer
-After=rsyslog.service
+After=rsyslog.service systemd-journald.service
 
 [Service]
 # To send Discord alerts, add --discord and put DISCORD_WEBHOOK_URL=… in this
 # file (owned by root, mode 0600).
 EnvironmentFile=-/etc/log-analyzer.env
 ExecStart=/usr/bin/node /opt/log-analyzer/bin/analyze.js --follow --state /var/lib/log-analyzer/state.json /var/log/auth.log
+# Without rsyslog there is no auth.log. Then use this line instead, and the
+# group systemd-journal instead of adm below:
+#ExecStart=/usr/bin/node /opt/log-analyzer/bin/analyze.js --follow --state /var/lib/log-analyzer/state.json --journal
 # log-analyzer.config.json is read from here, if there is one.
 WorkingDirectory=/var/lib/log-analyzer
 Restart=on-failure

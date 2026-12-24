@@ -55,6 +55,7 @@ Each detection, with its settings and known false alarms: [docs/detections.md](d
 ## Features
 
 - **Live mode:** `--follow` watches the log as it is written, even through log rotation, and can send alerts to Discord. With `--state` it survives restarts: it checks what was logged while it was down. A systemd unit is included.
+- **Servers without an `auth.log`:** `--journal` reads the systemd journal instead.
 - **Storage and dashboard:** `--db` saves results to SQLite, and a local dashboard shows them, down to the raw log lines.
 - **JSON output** for other tools, and exit codes that can fail a cron job or a CI step.
 - **Safe with hostile input:** attackers control parts of every log line, so all output is escaped and memory use stays flat on huge logs.
