@@ -116,6 +116,19 @@ export class BoundedMap {
     for (const [key, value] of this.#map) if (isDead(value, key)) this.#map.delete(key);
   }
 
+  /**
+   * Deletes entries from the least recently used end, up to the first for
+   * which `isDead` is false. Cheaper than `sweep` for maps whose entries go
+   * stale in the order they were last used.
+   * @param {(value: V) => boolean} isDead
+   */
+  dropOldest(isDead) {
+    for (const [key, value] of this.#map) {
+      if (!isDead(value)) return;
+      this.#map.delete(key);
+    }
+  }
+
   get size() {
     return this.#map.size;
   }

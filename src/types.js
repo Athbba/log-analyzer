@@ -14,7 +14,8 @@
 
 /**
  * A failed SSH authentication ("Failed password for …"). `count` is more than
- * one for rsyslog's "message repeated N times" lines.
+ * one for rsyslog's "message repeated N times" lines. `method` is "preauth"
+ * when sshd logged no failure, only the connection ending before login.
  * @typedef {EventBase & {
  *   type: 'failure', ip: string, user: string, invalidUser: boolean, method: string, count: number,
  * }} FailureEvent

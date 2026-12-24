@@ -57,6 +57,14 @@ lines, counting rsyslog's `message repeated N times: [ … ]` as N. The PAM
 `authentication failure` and `Invalid user` lines describe the same attempts
 and are not counted, which would double the total.
 
+A connection that ends before login without any `Failed …` line counts as one
+failed login: `Connection closed by authenticating user root <ip> port <n>`, and
+the `reset by`, `Disconnected from` and `maximum authentication attempts
+exceeded` variants. On a server that only accepts keys that is all sshd logs
+about an attempt on a real account
+([ADR-0019](adr/0019-connections-that-end-before-login.md)). This holds for
+every rule that counts failed logins.
+
 **Tuning:** `bruteForce.threshold`, `bruteForce.window`, `bruteForce.ipv6Prefix`;
 also `--threshold` and `--window` on the command line.
 
@@ -134,6 +142,11 @@ on by default). That is a colleague behind the same office NAT; a key can't be
 the payoff of guessing someone else's password. The Docker lab found this false
 positive. If a brute force from the IP covers the login after all, it is
 reported, at high.
+
+**Aborted connections:** a login after nothing but connections that ended
+before login, with no wrong password logged, is not reported below the
+brute-force threshold. `ssh-copy-id` and Ctrl+C at the password prompt look
+exactly like that.
 
 **Tuning:** `possibleBreach.lookback` (`--lookback`).
 

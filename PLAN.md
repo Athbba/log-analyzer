@@ -98,6 +98,14 @@ What the carbon redesign (ADR-0018) still lacked after a browser and code review
 - [ ] Timeline bars identifiable without hover. *Check: each bar has a visible source label or matching key at desktop and 375 px.*
 - [ ] Labels and scope copy: 12 px minimum, sentence case, "Medium" spelled out, one scope sentence for the counts. *Check: browser review; existing count tests still pass.*
 
+## False all-clears (`claude/elegant-newton-ayovym`)
+
+Inputs on which the analyzer reported "No suspicious activity found" without
+having looked, or having missed the attack.
+
+- [x] Gzipped logs are read; input with no recognized line exits 2. *Check: gzip gives the plain log's incidents from a file and stdin; cut-off gzip, other formats and a zero-filled log are errors and leave no stored run.*
+- [x] Attempts on key-only servers are counted ([ADR-0019](docs/adr/0019-connections-that-end-before-login.md)). *Check: brute force and breach found without a `Failed` line; the lab log gains no failures; evaluation unchanged; connection memory capped.*
+
 ## Deferred
 
 - [ ] Dashboard sorting, pagination past the caps, exports, a per-source page, run comparison, a manual theme switch. *Check: each its own tested change.*

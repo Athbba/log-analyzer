@@ -10,6 +10,12 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
 
 ### Fixed
 
+- Attacks on servers that only accept SSH keys are detected. sshd logs no
+  `Failed …` line for a rejected key there, so connections that end before login
+  now count as one failed login each, without counting password failures twice
+  ([ADR-0019](docs/adr/0019-connections-that-end-before-login.md)). Totals of
+  failed logins can be higher than before: 138 instead of 116 on the sample
+  log, with the same incidents.
 - Gzipped logs (`auth.log.2.gz`) are now read, from a file or stdin. Before,
   every line was skipped as unrecognized and the report ended with "No
   suspicious activity found."

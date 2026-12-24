@@ -97,7 +97,7 @@ export function startLive({ path, sinks, options = {}, year, fromStart = false, 
     flush();
     dispatch(tracker.closeAll());
     const reports = await Promise.all(sinks.map((s) => s.close?.(closeDeadlineMs)));
-    return { lines: lineNo, stats: parser.stats, health: { ...engine.health.evicted }, sinks: reports, size: engine.size() };
+    return { lines: lineNo, stats: parser.stats, health: { ...parser.health.evicted, ...engine.health.evicted }, sinks: reports, size: engine.size() };
   })();
 
   return {
