@@ -28,3 +28,7 @@ coverage/
 Thumbs.db
 .vscode/
 .idea/
+
+# Reports and mutation-test sandboxes
+reports/
+.stryker-tmp/

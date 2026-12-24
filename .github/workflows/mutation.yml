@@ -1,0 +1,41 @@
+# Mutation tests of src/core: changes the code in thousands of small ways and
+# counts how many the tests notice. Takes about 20 minutes, so it runs only
+# where the core or its tests change, and weekly. See docs/adr/0025.
+name: Mutation tests
+
+on:
+  pull_request:
+    paths: ['src/core/**', 'tools/mutation/**', '.github/workflows/mutation.yml']
+  schedule:
+    - cron: '41 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm ci --prefix tools/mutation
+      - run: npm run mutation
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mutation-report
+          path: reports/mutation/
+          if-no-files-found: warn
+          retention-days: 14
