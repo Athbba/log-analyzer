@@ -49,6 +49,8 @@ import { createUnusualHour } from './rules/unusual-hour.js';
  * @property {(info: LineInfo) => void} [onLine]  Every recognized line, for rules about the log itself.
  * @property {(signal: SourceSignal) => void} [onSignal]  Something the shell saw about the input (truncation).
  * @property {(finding: Finding) => void} [materialize]  Fill in derived fields before the finding is handed out.
+ * @property {() => unknown} [save]  What it learned from more of the log than a restart can re-read, as JSON.
+ * @property {(saved: any) => boolean} [restore]  Takes that back; false if it doesn't fit the current settings.
  * @property {() => { keys: number, entries: number }} size  State held, for bounded-memory tests.
  */
 
@@ -199,6 +201,24 @@ export function createEngine(options = {}, { onFinding, keepFindings = true, rul
     findings() {
       this.flush();
       return kept;
+    },
+
+    /**
+     * What the rules learned, to be given to `restore` after a restart. The
+     * rest of their state is rebuilt by reading the recent log again.
+     * @returns {Record<string, unknown>}
+     */
+    save() {
+      return Object.fromEntries(rules.flatMap((rule) => (rule.save ? [[rule.name, rule.save()]] : [])));
+    },
+
+    /**
+     * To be called before any event.
+     * @param {Record<string, unknown>} saved
+     * @returns {string[]}  The rules that could not use theirs.
+     */
+    restore(saved) {
+      return rules.filter((rule) => rule.restore && saved[rule.name] !== undefined && !rule.restore(saved[rule.name])).map((rule) => rule.name);
     },
 
     /** State held by each rule. */
