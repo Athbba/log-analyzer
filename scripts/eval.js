@@ -28,7 +28,7 @@ const OUT = fileURLToPath(new URL('../docs/evaluation.md', import.meta.url));
 const LAB_LOG = fileURLToPath(new URL('../test/fixtures/lab/auth.log', import.meta.url));
 const LAB_LABELS = fileURLToPath(new URL('../test/fixtures/lab/labels.json', import.meta.url));
 const CORPUS_SIZE = 40;
-const RULES = ['brute-force', 'password-spray', 'distributed-brute-force', 'possible-breach', 'new-source', 'log-tampering'];
+const RULES = ['brute-force', 'password-spray', 'distributed-brute-force', 'possible-breach', 'new-source', 'new-key', 'log-tampering'];
 const MIN = 60_000;
 
 /** @type {{ name: string, options: AnalyzerOptions, note: string }[]} */
@@ -179,7 +179,7 @@ async function main() {
     '',
     'Precision and recall of the rules that have labelled attacks to find, measured on two kinds of data:',
     '',
-    `- **Synthetic corpus:** ${CORPUS_SIZE} seeded datasets of three days each (${corpusLines.toLocaleString('en-US')} lines, ${corpusItems} labelled attacks; half classic syslog, half RFC 3339 across the end of DST). Attack sizes are random and **deliberately straddle the default thresholds**, so recall below 100% is expected and shows where the thresholds sit. Each dataset also contains benign lookalikes: office NAT typos, roaming users, a misconfigured internal service, travelling users, maintenance downtime, NTP clock steps, and DST. See [scripts/lib/corpus.js](../scripts/lib/corpus.js).`,
+    `- **Synthetic corpus:** ${CORPUS_SIZE} seeded datasets of three days each (${corpusLines.toLocaleString('en-US')} lines, ${corpusItems} labelled attacks; half classic syslog, half RFC 3339 across the end of DST). Attack sizes are random and **deliberately straddle the default thresholds**, so recall below 100% is expected and shows where the thresholds sit. Each dataset also contains benign lookalikes: office NAT typos, roaming users, a misconfigured internal service, travelling users, new and shared SSH keys, maintenance downtime, NTP clock steps, and DST. See [scripts/lib/corpus.js](../scripts/lib/corpus.js).`,
     `- **Docker lab:** the recorded run in [test/fixtures/lab/](../test/fixtures/lab/), written by real OpenSSH 10, sudo and rsyslog (${lab.truth.length} labelled attacks).`,
     '',
     'A finding counts as a true positive if it matches a malicious item its rule is meant or allowed to catch: the same subject (IP or IPv6 /64, user, or the log), and a span overlapping the time of the item, from 10 minutes before it to an hour after. Recall counts each item once, under the rule meant to catch it. Every other finding of these rules is a false positive. Possible breach counts only when high: a low one is a typo by design. Unusual hour and account change are context rules with no separate ground truth here; their behaviour is covered by the sample log, the lab, and the tests.',

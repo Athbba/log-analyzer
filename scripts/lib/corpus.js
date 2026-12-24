@@ -6,8 +6,8 @@
 // - attacks with randomized size, some deliberately below the default
 //   thresholds, so recall is measured rather than assumed;
 // - benign lookalikes: office NAT typos, roaming users, a misconfigured
-//   internal service, travelling users, maintenance gaps, clock steps and,
-//   in the RFC 3339 datasets, the end of daylight saving time.
+//   internal service, travelling users, new SSH keys, maintenance gaps, clock
+//   steps and, in the RFC 3339 datasets, the end of daylight saving time.
 //
 // Ground truth says what is malicious, not what a rule should fire on. Each
 // malicious item names its primary rule (the one meant to catch it, for
@@ -15,6 +15,8 @@
 // precision). Anything else a rule reports is a false positive.
 //
 // External addresses use the RFC 5737 / 3849 documentation ranges.
+
+import { createHash } from 'node:crypto';
 
 /**
  * @typedef {object} Truth
@@ -97,6 +99,9 @@ function prng(seed) {
   };
 }
 
+/** A made-up key fingerprint that is always the same for the same name. @param {string} name */
+const fingerprint = (name) => `ED25519 SHA256:${createHash('sha256').update(name).digest('base64').slice(0, 43)}`;
+
 /**
  * @param {number} seed
  * @returns {Dataset}
@@ -132,10 +137,10 @@ export function generateDataset(seed) {
     emit(at + 2000, 'sshd', pid, `Failed password for ${VALID.has(user) ? '' : 'invalid user '}${user} from ${ip} port ${p} ssh2`);
     emit(at + 2500, 'sshd', pid, `Connection closed by ${VALID.has(user) ? 'authenticating user' : 'invalid user'} ${user} ${ip} port ${p} [preauth]`);
   };
-  /** @param {string} ip @param {string} user @param {number} at @param {string} method @param {number} minutes */
-  const session = (ip, user, at, method, minutes) => {
+  /** @param {string} ip @param {string} user @param {number} at @param {string} method @param {number} minutes @param {string} [key]  Whose key, if not the user's usual one. */
+  const session = (ip, user, at, method, minutes, key = user) => {
     const pid = nextPid++;
-    emit(at, 'sshd', pid, `Accepted ${method} for ${user} from ${ip} port ${port()} ssh2`);
+    emit(at, 'sshd', pid, `Accepted ${method} for ${user} from ${ip} port ${port()} ssh2${method === 'publickey' ? `: ${fingerprint(key)}` : ''}`);
     emit(at, 'sshd', pid, `pam_unix(sshd:session): session opened for user ${user}(uid=1000) by (uid=0)`);
     emit(at + minutes * MIN, 'sshd', pid, `pam_unix(sshd:session): session closed for user ${user}`);
   };
@@ -285,6 +290,8 @@ export function generateDataset(seed) {
 
   // Added later, with its own random numbers so the scenarios above stay as they were.
   const r2 = portRandom = prng(seed * 104_729 + 7);
+  /** @type {{ ip: string, user: string, to: number } | null} */
+  let brokenInto = null;
   if (r2.chance(0.6)) {
     // A break-in: guesses at one to four accounts, then the right password for
     // one of them. Some are too slow for the brute-force rule.
@@ -295,8 +302,59 @@ export function generateDataset(seed) {
     const from = START + r2.int(1, 2) * DAY + r2.int(0, 21) * HOUR + r2.int(0, 59) * MIN;
     for (let k = 0; k < attempts; k++) failure(ip, accounts[k % accounts.length], from + k * gap);
     const to = from + attempts * gap;
-    session(ip, r2.pick(accounts), to, 'password', 30);
+    const user = r2.pick(accounts);
+    session(ip, user, to, 'password', 30);
+    brokenInto = { ip, user, to };
     truth.push({ id: `breakin-${ip}`, kind: 'break-in after guessing', primary: 'possible-breach', accept: ['brute-force', 'password-spray', 'distributed-brute-force', 'new-source', 'unusual-hour'], key: ip, from: wall(from), to: wall(to), params: { attempts, accounts: accounts.length, gapSeconds: gap / 1000 } });
+  }
+
+  // SSH keys, also with their own random numbers.
+  const r3 = portRandom = prng(seed * 15_485_863 + 11);
+  /** @param {number} day */
+  const officeHours = (day) => START + day * DAY + r3.int(9 * 60, 17 * 60) * MIN;
+  if (r3.chance(0.4)) {
+    // A new laptop: another key, from the usual place.
+    const user = /** @type {keyof typeof USERS} */ (r3.pick(['alice', 'carol', 'dave']));
+    const at = officeHours(r3.int(1, 2));
+    session(USERS[user].home, user, at, 'publickey', 30, `${user}'s new laptop`);
+    lookalike('new laptop', `${user} ${USERS[user].home}`, at, at);
+  }
+  if (r3.chance(0.25)) {
+    // Someone moves from a password to a key.
+    const user = /** @type {keyof typeof USERS} */ (r3.pick(['bob', 'erin']));
+    const at = officeHours(r3.int(1, 2));
+    session(USERS[user].home, user, at, 'publickey', 30);
+    lookalike('first key', `${user} ${USERS[user].home}`, at, at);
+  }
+  if (r3.chance(0.25)) {
+    // An admin uses their own key for the deploy account too.
+    const at = officeHours(r3.int(1, 2));
+    session(USERS.dave.home, 'deploy', at, 'publickey', 10, 'dave');
+    lookalike('admin key on another account', `deploy ${USERS.dave.home}`, at, at);
+  }
+  if (r3.chance(0.15)) {
+    // The hard one: a new laptop, first used while travelling.
+    const user = r3.pick(['alice', 'carol', 'dave']);
+    const ip = `2001:db8:77:${r3.int(1, 9)}::5`; // a network nobody else is in
+    const at = officeHours(r3.int(1, 2));
+    session(ip, user, at, 'publickey', 30, `${user}'s travel laptop`);
+    lookalike('new laptop while travelling', `${user} ${ip}`, at, at);
+  }
+  /** @param {string} kind @param {string} ip @param {string} user @param {number} at */
+  const plantedKey = (kind, ip, user, at) => {
+    session(ip, user, at, 'publickey', 30, 'attacker');
+    truth.push({ id: `planted-${user}-${ip}`, kind, primary: 'new-key', accept: ['new-source', 'unusual-hour'], key: `${user} ${ip}`, from: wall(at), to: wall(at), params: {} });
+  };
+  if (brokenInto && r3.chance(0.6)) {
+    // The attacker who guessed a password added a key, and comes back with it,
+    // half the time from another address.
+    const at = brokenInto.to + r3.int(2 * 60, 12 * 60) * MIN;
+    if (at < START + 3 * DAY) plantedKey('planted key after a break-in', r3.chance(0.5) ? brokenInto.ip : `192.0.2.${r3.int(100, 200)}`, brokenInto.user, at);
+  }
+  if (r3.chance(0.3)) {
+    // A key planted some other way (a hole in a web application), so the log
+    // has nothing before it. Nobody ever logs in as backup.
+    plantedKey('planted key, no break-in in the log', `192.0.2.${r3.int(201, 250)}`, r3.pick(['deploy', 'alice', 'erin', 'backup']), START + r3.int(1, 2) * DAY + r3.int(0, 23 * 60) * MIN);
   }
   portRandom = r;
 
