@@ -14,6 +14,10 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
   while it was down, through rotation, continues attacks in progress without
   reporting them twice, and keeps the networks it learned
   ([ADR-0021](docs/adr/0021-surviving-a-restart.md)).
+- `--journal`: read or follow the systemd journal, for servers without an
+  `auth.log`. Login lines forged by local users are ignored there
+  ([ADR-0023](docs/adr/0023-reading-the-systemd-journal.md)).
+- `--follow` says so when the log doesn't exist yet.
 - `deploy/log-analyzer.service`: a systemd unit for live mode.
 - The evaluation measures alerts (medium severity or higher, all rules), and
   break-ins after guessing.
