@@ -19,6 +19,7 @@ import { ConfigError, DEFAULT_CONFIG_PATH, loadConfig } from '../src/io/config.j
 import { gunzipIfNeeded } from '../src/io/gunzip.js';
 import { readJournal } from '../src/io/journal.js';
 import { startLive } from '../src/io/live.js';
+import { openLogs } from '../src/io/log-files.js';
 import { looksRotated } from '../src/io/rotated.js';
 import { createDiscordSink } from '../src/io/sinks/discord.js';
 import { createJsonLinesSink, createTerminalSink } from '../src/io/sinks/terminal.js';
@@ -29,14 +30,15 @@ import { duration, formatJson, formatText } from '../src/report.js';
 /** @typedef {import('../src/types.js').Incident} Incident */
 /** @typedef {import('../src/io/live.js').Sink} Sink */
 
-const USAGE = `Usage: node bin/analyze.js [options] <auth.log | ->
+const USAGE = `Usage: node bin/analyze.js [options] <auth.log | -> [more files]
        node bin/analyze.js --follow [options] <auth.log>
        node bin/analyze.js --journal [--follow] [options]
 
 Finds SSH brute force, password spraying, distributed attacks on one account,
 logins that follow failed attempts, logins from new networks or at unusual
 hours, new or newly-admin accounts, and signs of log tampering. Pass - to read
-the log from stdin. Gzipped logs (auth.log.2.gz) are read too.
+the log from stdin. Gzipped logs (auth.log.2.gz) are read too. Several files are
+put in order of time and read as one log: /var/log/auth.log*
 
 Options:
   --json              Print the results as JSON (with --follow: one JSON object per line)
@@ -109,8 +111,10 @@ if (values['print-config']) {
 if (values.journal) {
   if (positionals.length > 0) usageError('--journal reads the systemd journal, not a file');
   if (values.year !== undefined) usageError('--year is for log files; the journal knows the year');
-} else if (positionals.length !== 1) {
-  usageError('give exactly one log file, or - for stdin (or --journal)');
+} else if (positionals.length === 0) {
+  usageError('give a log file, or - for stdin (or --journal)');
+} else if (positionals.length > 1 && (values.follow || positionals.includes('-'))) {
+  usageError(values.follow ? '--follow needs exactly one file' : 'stdin (-) can only be read by itself');
 }
 if (values.year !== undefined && !/^\d{4}$/.test(values.year)) usageError('--year must be a four-digit year');
 if (values['from-start'] && !values.follow) usageError('--from-start only makes sense with --follow');
@@ -154,7 +158,7 @@ if (values.follow) {
   if (source === '-') usageError('--follow needs a file, not stdin');
   await follow(source, discord);
 } else {
-  await analyzeOnce(source, discord);
+  await analyzeOnce(positionals, discord);
 }
 
 /**
@@ -253,12 +257,22 @@ async function follow(path, alerts) {
 }
 
 /**
- * @param {string} path
+ * @param {string[]} paths  Several files are read as one log.
  * @param {ReturnType<typeof createDiscordSink> | null} alerts
  */
-async function analyzeOnce(path, alerts) {
+async function analyzeOnce(paths, alerts) {
   let analysis;
-  const name = sourceName;
+  /** @type {Awaited<ReturnType<typeof openLogs>> | null} */
+  let several = null;
+  if (paths.length > 1) {
+    try {
+      several = await openLogs(paths);
+    } catch (err) {
+      fail(`can't read ${errorMessage(err)}`);
+    }
+  }
+  const files = several?.parts;
+  const name = files ? `${files[0].name} … ${files[files.length - 1].name} (${files.length} files)` : sourceName;
   const stored = beginStoredRun('file', name);
   /** @param {string} message @returns {never} */
   const abandon = (message) => {
@@ -269,8 +283,9 @@ async function analyzeOnce(path, alerts) {
     return fail(message);
   };
   try {
-    analysis = await analyzeStream(await openInput(path), { options, year, tap: stored?.tap });
+    analysis = await analyzeStream(several?.stream ?? await openInput(source), { options, year, tap: stored?.tap });
   } catch (err) {
+    if (several) return abandon(`can't read ${errorMessage(err)}`); // it names the file
     const isMissing = /** @type {NodeJS.ErrnoException} */ (err)?.code === 'ENOENT';
     return abandon(`can't read ${name}: ${errorMessage(err)}${isMissing ? JOURNAL_HINT : ''}`);
   }
@@ -280,7 +295,7 @@ async function analyzeOnce(path, alerts) {
   const { stats, incidents, health } = analysis;
   if (store && stored) store.saveIncidents(stored.run, incidents);
   finishStoredRun(stored, { stats, health });
-  const result = { source: name, stats, options: analysis.options, incidents, health };
+  const result = { source: name, stats, options: analysis.options, incidents, health, files };
   process.stdout.write(values.json
     ? formatJson(result)
     : formatText(result, { color: useColor() }));

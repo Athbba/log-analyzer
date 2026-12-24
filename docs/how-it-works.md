@@ -172,6 +172,7 @@ The synthetic sample only contains formats the generator knows about, so the ana
 - `test/follow.test.js`: the follower on real files: partial lines, rotation by rename, copytruncate, truncation, a file that disappears.
 - `test/live-incidents.test.js`, `test/live.test.js`: incident events (one opened, one escalated), shutdown, truncation as tampering, the CLI with `--follow --json` and SIGTERM, `--discord` with the URL from `.env`, and a 100,000-line soak run with state bounded.
 - `test/resume.test.js`: restarting with `--state`: missed lines, attacks that span the restart, rotated, copied, gzipped and truncated logs, and SIGTERM and SIGKILL through the CLI.
+- `test/several-files.test.js`: a log split by logrotate, in any order, across New Year, and with files that are unreadable or there twice.
 - `test/journal.test.js`: the systemd journal: forged and hostile entries, restarts, journalctl failing, and unreadable journals being errors. `scripts/journal-check.js` repeats the main cases on a real one.
 - `test/discord.test.js`: the Discord sink against a local mock webhook: dedup, hostile content kept inert, 429 with `retry_after`, 5xx retries, 4xx not retried, a slow server not blocking the caller, the rate limit, a full queue, and a hanging server at shutdown.
 - `test/store.test.js`, `test/sql-rules.test.js`: what `--db` stores, drill-down from a finding to its raw lines, hostile strings stored as data, the schema version, read-only access, live mode storage, and the SQL rules matching the JavaScript ones.
@@ -237,6 +238,7 @@ src/core/rules/                 one file per detection (eight rules)
 src/io/                         reading lines from files and stdin; the streaming analysis
 src/io/follow.js, src/io/live.js  following a log through rotation; live mode
 src/io/state.js, rotated.js     carrying on after a restart: the state file, finding the position again
+src/io/log-files.js             several files, put in order and read as one log
 src/core/journal.js, src/io/journal.js  the systemd journal, as auth.log lines
 src/io/sinks/                   live outputs: terminal, JSON lines, Discord
 src/io/store.js, sql-rules.js   SQLite storage, drill-down, and two rules in SQL

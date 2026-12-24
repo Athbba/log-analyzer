@@ -16,7 +16,7 @@ import { SEVERITIES } from './detectors.js';
  * dropped because a limit was reached (core/bounded.js).
  * @typedef {{ oversizedLines: number, maxLineLength: number, evicted: Record<string, number> }} RunHealth
  */
-/** @typedef {{ source: string, stats: ParseStats, options: Options, incidents: Incident[], health?: RunHealth }} Result */
+/** @typedef {{ source: string, stats: ParseStats, options: Options, incidents: Incident[], health?: RunHealth, files?: import('./io/log-files.js').LogPart[] }} Result */
 
 /** Short names of the rules, as printed. */
 /** @type {Record<Finding['rule'], string>} */
@@ -74,13 +74,14 @@ function countBySeverity(incidents) {
  * @param {Result} result
  * @param {{ color?: boolean }} [options]
  */
-export function formatText({ source, stats, options, incidents, health }, { color = false } = {}) {
+export function formatText({ source, stats, options, incidents, health, files = [] }, { color = false } = {}) {
   /** @param {Parameters<typeof styleText>[0]} style @param {string} text */
   const paint = (style, text) => (color ? styleText(style, text) : text);
   const out = [
     paint('bold', `SSH auth log analysis: ${safeText(source)}`),
     `${plural(stats.lines, 'line')}` +
       (stats.first === null || stats.last === null ? '' : `, ${stamp(stats.first)} to ${stamp(stats.last)}`),
+    ...files.map((f) => `  from line ${num(f.firstLine).padEnd(9)}  ${safeText(f.name)}`),
     `${plural(stats.failures, 'failed login')}, ${plural(stats.successes, 'successful login')}`,
     ...warnings(stats, health).map((line) => paint('yellow', line)),
     '',
@@ -275,9 +276,10 @@ export function wallClockReplacer(keys) {
  * The JSON report. Times are printed as wall-clock ISO strings without a zone.
  * @param {Result} result
  */
-export function formatJson({ source, stats, options, incidents, health }) {
+export function formatJson({ source, stats, options, incidents, health, files }) {
   const report = {
     source,
+    ...(files && { files }),
     stats,
     rules: {
       bruteForce: { threshold: options.threshold, windowSeconds: options.windowMs / 1000 },

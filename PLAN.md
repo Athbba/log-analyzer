@@ -120,6 +120,7 @@ having looked, or having missed the attack.
 ## Real server setups (`claude/server-setups-*`)
 
 - [x] `--journal`: read and follow the systemd journal ([ADR-0023](docs/adr/0023-reading-the-systemd-journal.md)). *Check: hostile entries, restarts and unreadable journals against a stand-in; `scripts/journal-check.js` against a real journal in CI.*
+- [x] Several files in one run. *Check: the sample log split in three, in any order, gives the incidents of the whole; unreadable and repeated files are errors.*
 
 ## Deferred
 
