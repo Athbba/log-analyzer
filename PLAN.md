@@ -124,6 +124,11 @@ having looked, or having missed the attack.
 - [x] Database limits by age and size ([ADR-0024](docs/adr/0024-limits-on-the-database.md)). *Check: 60 MB written with a 10 MB limit stays under 15 MB; open incidents and a run in use are kept; browser review of the notice.*
 - [x] Live data is committed when caught up. *Check: a second connection sees it while running, before the state is saved.*
 
+## New SSH keys (`claude/admiring-clarke-p0cqnu`)
+
+- [x] `new-key` rule: keys new for a user, high after a break-in to the account ([ADR-0026](docs/adr/0026-new-ssh-keys.md)). *Check: positive tests and lookalikes; caps and restarts; 16 planted bugs caught.*
+- [x] Planted keys and harmless new keys in the labelled corpus. *Check: `npm run eval`; 17 of 20 found, the same 129 of the other attacks alerted on.*
+
 ## Deferred
 
 - [ ] Dashboard sorting, pagination past the caps, exports, a per-source page, run comparison, a manual theme switch. *Check: each its own tested change.*

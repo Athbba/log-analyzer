@@ -10,6 +10,9 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
 
 ### Added
 
+- New rule, `new-key`: a login with an SSH key the user has never used, as after
+  an attacker adds their own to `authorized_keys`. High when the account was
+  broken into before ([ADR-0026](docs/adr/0026-new-ssh-keys.md)).
 - `--state <file>`: live mode survives a restart. It analyzes what was logged
   while it was down, through rotation, continues attacks in progress without
   reporting them twice, and keeps the networks it learned
