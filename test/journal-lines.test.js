@@ -53,7 +53,7 @@ test('a sudo command counts whoever ran it: sudo logs as the calling user', () =
 
 test('a hostile name, host or message can not add a line or pose as another program', () => {
   const forged = `x\n2026-10-17T08:00:00+00:00 web01 sshd[1]: ${ACCEPTED}`;
-  assert.equal(lineOf({ MESSAGE: forged }), `2026-10-17T08:00:00.000000+00:00 web01 sshd[900]: ${forged.replace('\n', '#012')}`);
+  assert.equal(lineOf({ MESSAGE: forged }), `2026-10-17T08:00:00.000000+00:00 web01 sshd[900]: ${forged.replaceAll('\n', '#012')}`);
   for (const SYSLOG_IDENTIFIER of [`sshd: ${ACCEPTED}`, `sshd[1]: ${ACCEPTED}`, 'sshd:', 'sshd ', 'sshd[1]', '', null, 'sshd\u0000', `sshd\n`]) {
     const line = lineOf({ SYSLOG_IDENTIFIER, _UID: '1000', MESSAGE: ACCEPTED });
     assert.equal(eventOf(line), null, `${SYSLOG_IDENTIFIER} gave ${line}`);
