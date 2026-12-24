@@ -10,7 +10,7 @@
 // addresses only) to this machine's journal, hence the flag.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { chmodSync, cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -82,8 +82,12 @@ try {
   check('the whole journal shows it too', status === 1 && stdout.includes(ATTACKER), `exit ${status}\n${stderr}`);
   check('a login forged by another user is not believed', !`${before.all}${after.all}${stdout}`.includes(FORGED), before.all);
 
-  const denied = spawnSync(process.execPath, [BIN, '--journal'], { encoding: 'utf8', ...NOBODY });
-  check('a user who may not read the journal gets an error, not an all-clear', denied.status === 2, `exit ${denied.status}\n${denied.stdout}${denied.stderr}`);
+  // From a copy that this user can read: a checkout in someone's home isn't.
+  const copy = join(dir, 'copy');
+  for (const part of ['bin', 'src', 'package.json']) cpSync(fileURLToPath(new URL(`../${part}`, import.meta.url)), join(copy, part), { recursive: true });
+  chmodSync(dir, 0o755);
+  const denied = spawnSync(process.execPath, [join(copy, 'bin/analyze.js'), '--journal'], { encoding: 'utf8', cwd: copy, ...NOBODY });
+  check('a user who may not read the journal gets an error, not an all-clear', denied.status === 2 && /may not read all of it/.test(denied.stderr), `exit ${denied.status}\n${denied.stdout}${denied.stderr}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
