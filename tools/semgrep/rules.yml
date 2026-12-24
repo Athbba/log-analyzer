@@ -1,0 +1,120 @@
+# Project rules for Semgrep: what must never happen in a tool that reads
+# hostile log lines. Each rule has samples in rules.js, which CI checks:
+#   semgrep --test tools/semgrep
+# General JavaScript problems are CodeQL's and ESLint's job (docs/adr/0025).
+rules:
+  - id: no-code-from-strings
+    languages: [javascript]
+    severity: ERROR
+    message: Never run a string as code; log content could end up in it.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: $X.eval(...)
+      - pattern: new Function(...)
+      - pattern: Function(...)
+      - pattern: setTimeout("...", ...)
+      - pattern: setInterval("...", ...)
+      - pattern: import "node:vm"
+      - pattern: import $X from "node:vm"
+      - pattern: import { $X } from "node:vm"
+      - pattern: import * as $X from "node:vm"
+
+  - id: no-child-processes
+    languages: [javascript]
+    severity: ERROR
+    message: Only src/io/journal.js starts a program (journalctl, with fixed arguments and no shell; docs/adr/0023).
+    paths:
+      include: ["/src/**", "/bin/**"]
+      exclude: [/src/io/journal.js]
+    pattern-either:
+      - pattern: import "node:child_process"
+      - pattern: import $X from "node:child_process"
+      - pattern: import { $X } from "node:child_process"
+      - pattern: import * as $X from "node:child_process"
+      - pattern: import("node:child_process")
+
+  - id: no-shell
+    languages: [javascript]
+    severity: ERROR
+    message: Start programs with spawn and an argument list. A shell would interpret log content.
+    pattern-either:
+      - pattern: import { exec } from "node:child_process"
+      - pattern: import { execSync } from "node:child_process"
+      - pattern: "$F(..., { ..., shell: $V, ... }, ...)"
+      - pattern: spawn("=~/^(ba|da|z)?sh$/", ...)
+      - pattern: spawnSync("=~/^(ba|da|z)?sh$/", ...)
+
+  - id: no-values-in-sql
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      Pass values as parameters (?). Only fixed query fragments may be put into SQL text:
+      constants in capitals, the variables named where, from and names, or a choice of two literals.
+    patterns:
+      - pattern-either:
+          - pattern: $DB.prepare(`...${$VALUE}...`)
+          - pattern: $DB.exec(`...${$VALUE}...`)
+          - pattern: $DB.prepare(<... $TEXT + $VALUE ...>)
+          - pattern: db.exec(<... $TEXT + $VALUE ...>)
+          - pattern: where.push(`...${$VALUE}...`)
+      - metavariable-pattern:
+          metavariable: $VALUE
+          patterns:
+            - pattern-regex: '^[\s\S]+$'
+            # A fixed fragment, a choice of two literals, or a list of "?".
+            - pattern-not-regex: '^([A-Z][A-Z_]*|where|from|names)$'
+            - pattern-not-regex: '^\w+ \? ''[^''\\]*'' : ''[^''\\]*''$'
+            - pattern-not-regex: '^\w+\.map\(\(\) => ''\?''\)\.join\('', ''\)$'
+
+  - id: no-raw-html
+    languages: [javascript]
+    severity: ERROR
+    message: Build HTML with the html`…` tag in src/dashboard/html.js, which escapes every value; in the browser use textContent.
+    paths:
+      exclude: [/src/dashboard/html.js]
+    patterns:
+      - pattern-either:
+          - pattern: new Html($X)
+          - pattern: $E.innerHTML = $X
+          - pattern: $E.innerHTML += $X
+          - pattern: $E.outerHTML = $X
+          - pattern: $E.insertAdjacentHTML(...)
+          - pattern: $D.createContextualFragment(...)
+          - pattern: document.write(...)
+          - pattern: $E.srcdoc = $X
+      - pattern-not: new Html('...')
+      - pattern-not: "new Html($COND ? '...' : '...')"
+
+  - id: no-regex-from-values
+    languages: [javascript]
+    severity: ERROR
+    message: Write regexes as literals, so that they can be checked for linear time and no log content becomes a pattern.
+    paths:
+      # Built from fixed code points, to keep invisible characters out of the source.
+      exclude: [/src/core/text.js]
+    patterns:
+      - pattern-either:
+          - pattern: new RegExp($X, ...)
+          - pattern: RegExp($X, ...)
+      - pattern-not: new RegExp('...', ...)
+
+  - id: no-other-network
+    languages: [javascript]
+    severity: ERROR
+    message: Only src/io/sinks/discord.js talks to the network, and only when asked to.
+    paths:
+      include: ["/src/**", "/bin/**"]
+      exclude: [/src/io/sinks/discord.js]
+    pattern-either:
+      - pattern: fetch(...)
+      - pattern: new WebSocket(...)
+      - pattern: new XMLHttpRequest(...)
+      - pattern: navigator.sendBeacon(...)
+      - pattern: import { request } from "node:http"
+      - pattern: import { get } from "node:http"
+      - pattern: import $X from "node:https"
+      - pattern: import { $X } from "node:https"
+      - pattern: import { $X } from "node:net"
+      - pattern: import $X from "node:net"
+      - pattern: import { $X } from "node:dgram"
+      - pattern: import $X from "node:dgram"

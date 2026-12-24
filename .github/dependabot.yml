@@ -22,6 +22,15 @@ updates:
     commit-message:
       prefix: chore(deps)
 
+  - package-ecosystem: pip
+    directory: /tools/semgrep
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: chore(deps)
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
