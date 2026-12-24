@@ -33,12 +33,16 @@ are, because its log is public.
 username an attacker picks can change the address, the outcome or the count of
 an attempt.
 
-**Stryker** for mutation tests of `src/core`, about 3,200 changes. The
-score, and the threshold below which the run fails, are to be set from the first
-complete run; until then it only reports. It takes about 20 minutes or more, so it runs when a pull request changes the
-core, weekly, and by hand, and is not a required check. The rest of the code is
-left out: files, processes and databases make its tests too slow to run
-thousands of times.
+**Stryker** for mutation tests of `src/core`, about 3,200 changes. The first
+run scored 72%. Tests for the gaps that mattered, mostly rules letting go of old
+state, brought it to **89%** (2,872 of 3,223 on 2026-12-24) and found two bugs.
+CI runs it in four parts at the same time, about five minutes each, and a part
+**fails below 80%**; they scored 83, 87, 89 and 94%. The mark is one number for
+all four, so the best part can lose more than the weakest before it fails: the
+weekly score is worth a look. It runs when a pull request changes the core,
+weekly, and by hand, and is not a required check. The rest of the code is left
+out: files, processes and databases make its tests too slow to run thousands of
+times.
 
 **Benchmark**: a million hostile lines, compared with the limits stated in the
 README, which the check reads from there. The speed limit is well below what CI
@@ -57,8 +61,10 @@ run, versions are at least two weeks old (ADR-0003), and Dependabot updates them
 - **Semgrep's `p/javascript` pack**: see above; it also overlaps with CodeQL.
 - **Uploading Semgrep's results to code scanning**: another job with write
   access, to show what a failed check already prints.
-- **Mutation tests on every pull request**: 20 minutes on changes that can't
-  affect the result.
+- **Mutation tests on every pull request**: about 17 minutes of machine time on
+  changes that can't affect the result.
+- **A mark close to the score**: some changes make no difference to what the code
+  does, so 100% can't be reached, and tests would be written for the number.
 
 ## Consequences
 
