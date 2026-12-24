@@ -154,3 +154,17 @@ jobs:
           "$RUNNER_TEMP/semgrep/bin/pip" install --quiet --require-hashes -r tools/semgrep/requirements.txt
       - name: Check the rules, then the code
         run: PATH="$RUNNER_TEMP/semgrep/bin:$PATH" node scripts/semgrep.js
+
+  # A million hostile lines, held to the speed and memory README.md states.
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - run: node --expose-gc scripts/bench.js --check | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
