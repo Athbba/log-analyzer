@@ -34,6 +34,21 @@ test('others at a network do not include the user', () => {
   assert.deepEqual(['alice', 'bob', 'carol'].map((u) => networks.othersAt(u, '10.0.1.9')), [1, 1, 2]);
 });
 
+test('a login is new from a network that is not the user\'s, shared, or trusted', () => {
+  const { networks, login } = known({ trustedNetworks: ['192.0.2.0/24'] });
+  login('alice', '10.0.1.5', 0);
+  for (const user of ['bob', 'carol']) login(user, '203.0.113.5', 0);
+  const from = (/** @type {string} */ ip, user = 'alice', time = DAY) => networks.noveltyOf(user, ip, time);
+  assert.equal(from('10.0.1.200'), 'none', 'her own');
+  assert.equal(from('10.0.1.200', 'alice', 91 * DAY), 'internal', 'no longer');
+  assert.equal(from('10.0.2.5'), 'internal');
+  assert.equal(from('198.51.100.5'), 'external');
+  assert.equal(from('10.0.1.5', 'bob'), 'external', 'from outside to inside');
+  assert.equal(from('192.0.2.5'), 'none', 'trusted');
+  assert.equal(from('203.0.113.9'), 'none', 'two others use it');
+  assert.equal(from('198.51.100.5', 'dave'), 'none', 'a first login has nothing to compare with');
+});
+
 test('unused networks and users are forgotten as the log goes on', () => {
   const { networks, login } = known();
   login('alice', '10.0.1.5', 0);
