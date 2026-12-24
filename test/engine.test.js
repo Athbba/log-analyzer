@@ -91,6 +91,26 @@ test('distributed brute force: sources beyond the cap are counted as drops, not 
   assert.equal(drops(), 450, 'one per failure from a source with no room; known sources are not drops');
 });
 
+test('password spray: accounts beyond the cap are counted as drops, even when few are in the window', () => {
+  // One account every 5 minutes: about 13 in the one-hour window, so the cap of
+  // 20 is only ever reached by the tally of the whole attack.
+  const engine = createEngine({ limits: { maxUsersPerFinding: 20 } });
+  const start = Date.UTC(2026, 8, 7);
+  const drops = () => engine.health.evicted['password-spray: accounts per attack'];
+  const spray = () => engine.findings().find((f) => f.rule === 'password-spray');
+  const guess = (i, user) => engine.push({ ...failure('203.0.113.9', start + i * 5 * 60_000), user });
+  for (let i = 0; i < 20; i++) guess(i, `u${i}`);
+  assert.equal(spray()?.users.length, 20);
+  assert.equal(drops(), undefined, 'exactly at the cap nothing is dropped');
+
+  for (let i = 20; i < 60; i++) guess(i, `u${i}`);
+  guess(60, 'u0');
+  assert.equal(spray()?.users.length, 20);
+  assert.equal(spray()?.attempts, 61, 'attempts on dropped accounts still count');
+  assert.equal(drops(), 40, 'one per failure for an account with no room; known accounts are not drops');
+  assert.equal(engine.health.evicted['password-spray: accounts per source'], undefined, 'the window itself never filled up');
+});
+
 test('state for IPs that have gone quiet is evicted as the log clock moves on', () => {
   const engine = createEngine({}, { keepFindings: false });
   const start = Date.UTC(2026, 8, 7);
