@@ -158,3 +158,28 @@ test('live mode stores each incident once, updates it as it changes, and marks i
   assert.equal(/** @type {any} */ (store.db.prepare('SELECT COUNT(*) AS n FROM lines').get()).n, 7);
   store.close();
 });
+
+test('a planted SSH key, from the log to the report and the stored evidence: a planted key', (t) => {
+  const file = tempDb(t);
+  /** An SSH key by a short name. @param {string} name */
+  const key = (name) => `ED25519 SHA256:${name.padEnd(43, '0')}`;
+  const log = [
+    `Sep  7 09:00:00 web01 sshd[1]: Accepted publickey for bob from 10.0.1.5 port 40000 ssh2: ${key('bobs')}`,
+    ...[1, 2, 3, 4, 5, 6].map((s) => `Sep  8 12:00:0${s} web01 sshd[2]: Failed password for bob from 198.51.100.7 port 4100${s} ssh2`),
+    'Sep  8 12:00:09 web01 sshd[3]: Accepted password for bob from 198.51.100.7 port 41009 ssh2',
+    `Sep  8 15:00:00 web01 sshd[4]: Accepted publickey for bob from 203.0.113.9 port 42000 ssh2: ${key('planted')}`,
+  ];
+  const run = (/** @type {string[]} */ ...args) => spawnSync(process.execPath, [BIN, '-', '--year', '2026', ...args], { input: `${log.join('\n')}\n`, encoding: 'utf8' });
+  const text = run();
+  assert.equal(text.status, 1);
+  assert.match(text.stdout, /^HIGH {4}203\.0\.113\.9$/m);
+  assert.match(text.stdout, /new key {10}bob logged in with an SSH key not seen for bob before/);
+
+  const { incidents } = JSON.parse(run('--json', '--db', file).stdout);
+  const finding = incidents.find((/** @type {any} */ i) => i.ip === '203.0.113.9').findings.find((/** @type {any} */ f) => f.rule === 'new-key');
+  assert.deepEqual([finding.key, finding.afterBreach], [key('planted'), { time: '2026-09-08T12:00:09', ip: '198.51.100.7' }]);
+  const store = openStore(file, { readOnly: true });
+  t.after(() => store.close());
+  const stored = /** @type {{ data: string }} */ (store.db.prepare("SELECT data FROM findings WHERE rule = 'new-key'").get());
+  assert.deepEqual(evidence(store.db, 1, JSON.parse(stored.data)).map((l) => l.text), [log[log.length - 1]]);
+});
