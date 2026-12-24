@@ -181,6 +181,7 @@ test('live: entries from before the first start are not read again as if they ha
   const first = await run(journal, null, { during: async () => { journal.add(entry(100)); await sleep(100); } });
   const second = await run(journal, first.state, { during: async () => { journal.add(entry(101)); await sleep(100); } });
   assert.deepEqual(second.events, [], 'two failures are no attack');
+  assert.match(second.notices.join(), /, 0 incidents still open/);
 });
 
 test('live: new entries are never read as old ones too, which would count them twice', async (t) => {
@@ -195,6 +196,12 @@ test('live: new entries are never read as old ones too, which would count them t
   back.add(...failures(-500, 2));
   const after = await run(back, before.state);
   assert.deepEqual([after.texts.length, after.events.filter((e) => !e.includes('log itself'))], [2, []]);
+  // Set back while it was down: the new entries come before the saved one by time.
+  const down = fakeJournal(t, [entry(-1000)]);
+  const saved = await run(down, null, { during: async () => { down.add(entry(0)); await sleep(100); } });
+  down.add(...failures(-60, 3));
+  const last = await run(down, saved.state);
+  assert.deepEqual([last.texts.length, last.events.filter((e) => !e.includes('log itself'))], [3, []], 'four failures, not seven');
 });
 
 test('live: when the saved entry was cleaned up, it says so and reads what came after', async (t) => {
