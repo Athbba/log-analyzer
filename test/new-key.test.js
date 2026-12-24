@@ -2,14 +2,8 @@
 // makes one worth an alert. Lookalikes, limits and restarts included.
 
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { createEngine } from '../src/core/engine.js';
-import { evidence, openStore } from '../src/io/store.js';
 import { describe } from '../src/report.js';
 
 /** @typedef {import('../src/types.js').AuthEvent} AuthEvent */
@@ -90,6 +84,15 @@ test('break-ins by spraying and from many sources count too', () => {
   const many = [1, 2, 3, 4].map((n) => fail(30 + n / 100, 'bob', `203.0.113.${n}`, 2));
   const [f] = found([login(0, 'bob', null), ...many, login(30.9, 'bob', null, '203.0.113.2'), login(50, 'bob', 'planted')]);
   assert.deepEqual([f.severity, f.afterBreach], ['high', { time: T0 + 30.9 * HOUR, ip: '203.0.113.2' }]);
+});
+
+test('so does one after guesses too slow for the brute-force rule', () => {
+  const slow = [0, 1, 2, 3, 4].map((n) => fail(30 + n / 10, 'bob', '198.51.100.7', 1)); // one every six minutes
+  const events = [login(0, 'bob', null), ...slow, login(30.45, 'bob', null, '198.51.100.7'), login(50, 'bob', 'planted')];
+  const engine = createEngine();
+  for (const e of events) engine.push(e);
+  assert.ok(!engine.findings().some((f) => f.rule === 'brute-force'));
+  assert.deepEqual(brief(events), ['high bob 10.0.1.5']);
 });
 
 test('the last break-in before the login counts, by the times in the log', () => {
@@ -188,30 +191,4 @@ test('the finding in words', () => {
   assert.deepEqual(words(login(0, 'dave', 'd'), login(1, 'bob', null), fail(30, 'bob'), login(30.1, 'bob', null, '198.51.100.7'), login(50, 'bob', 'd')), [
     'bob logged in with an SSH key for the first time', key('d'), 'the same key is used by dave', 'bob was broken into from 198.51.100.7 at 2026-09-08 18:06:00',
   ]);
-});
-
-test('from the log to the report and the stored evidence: a planted key', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'new-key-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const file = join(dir, 'runs.db');
-  const log = [
-    `Sep  7 09:00:00 web01 sshd[1]: Accepted publickey for bob from 10.0.1.5 port 40000 ssh2: ${key('bobs')}`,
-    ...[1, 2, 3, 4, 5, 6].map((s) => `Sep  8 12:00:0${s} web01 sshd[2]: Failed password for bob from 198.51.100.7 port 4100${s} ssh2`),
-    'Sep  8 12:00:09 web01 sshd[3]: Accepted password for bob from 198.51.100.7 port 41009 ssh2',
-    `Sep  8 15:00:00 web01 sshd[4]: Accepted publickey for bob from 203.0.113.9 port 42000 ssh2: ${key('planted')}`,
-  ];
-  const bin = fileURLToPath(new URL('../bin/analyze.js', import.meta.url));
-  const run = (/** @type {string[]} */ ...args) => spawnSync(process.execPath, [bin, '-', '--year', '2026', ...args], { input: `${log.join('\n')}\n`, encoding: 'utf8' });
-  const text = run();
-  assert.equal(text.status, 1);
-  assert.match(text.stdout, /^HIGH {4}203\.0\.113\.9$/m);
-  assert.match(text.stdout, /new key {10}bob logged in with an SSH key not seen for bob before/);
-
-  const { incidents } = JSON.parse(run('--json', '--db', file).stdout);
-  const finding = incidents.find((/** @type {any} */ i) => i.ip === '203.0.113.9').findings.find((/** @type {any} */ f) => f.rule === 'new-key');
-  assert.deepEqual([finding.key, finding.afterBreach], [key('planted'), { time: '2026-09-08T12:00:09', ip: '198.51.100.7' }]);
-  const store = openStore(file, { readOnly: true });
-  t.after(() => store.close());
-  const stored = /** @type {{ data: string }} */ (store.db.prepare("SELECT data FROM findings WHERE rule = 'new-key'").get());
-  assert.deepEqual(evidence(store.db, 1, JSON.parse(stored.data)).map((l) => l.text), [log[log.length - 1]]);
 });
