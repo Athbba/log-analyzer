@@ -7,11 +7,13 @@
 // password guesses from ever-new random IPs (as from a large botnet), mixed
 // with brute-force bursts, normal logins and logouts, and sudo noise.
 //
-// Usage: node scripts/bench.js [--lines N] [--collect] [--json]
+// Usage: node --expose-gc scripts/bench.js [--lines N] [--collect] [--json] [--check]
 //   --collect  the pre-streaming way: parse every event into an array, then analyze
+//   --check    fail if the run is slower or uses more memory than README.md says
 //
 // Numbers depend on the machine; compare runs on the same one.
 
+import { readFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { parseArgs } from 'node:util';
 import { analyze } from '../src/detectors.js';
@@ -19,7 +21,7 @@ import { analyzeStream } from '../src/io/analyze-stream.js';
 import { parseLines } from '../src/parse.js';
 
 const { values } = parseArgs({
-  options: { lines: { type: 'string', default: '1000000' }, collect: { type: 'boolean' }, json: { type: 'boolean' } },
+  options: { lines: { type: 'string', default: '1000000' }, collect: { type: 'boolean' }, json: { type: 'boolean' }, check: { type: 'boolean' } },
 });
 const TOTAL = Number(values.lines);
 const START = Date.UTC(2026, 8, 1);
@@ -121,4 +123,23 @@ else {
   console.log(`${result.mode}: ${TOTAL.toLocaleString('en-US')} lines in ${result.seconds}s (${result.linesPerSecond.toLocaleString('en-US')} lines/s), ${result.incidents} incidents`);
   console.log(`RSS: ${samples.map((s) => `${s.rssMB} MB at ${s.lines.toLocaleString('en-US')}`).join(', ')}; peak ${result.peakRssMB} MB`);
   if (samples[0]?.heapMB !== undefined) console.log(`live heap after GC: ${samples.map((s) => `${s.heapMB} MB`).join(', ')}`);
+}
+
+if (values.check) {
+  // The README's own numbers are the limits, so it can't claim more than CI measures.
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const claim = /at least ([\d,]+) lines a second and at most (\d+) MB of memory in use/.exec(readme);
+  const heaps = samples.map((s) => s.heapMB ?? NaN);
+  const most = Math.max(...heaps);
+  /** @type {string[]} */
+  const problems = [];
+  if (!claim) problems.push('README.md no longer states the speed and memory this checks');
+  else {
+    if (result.linesPerSecond < Number(claim[1].replaceAll(',', ''))) problems.push(`${result.linesPerSecond} lines/s is slower than the ${claim[1]} in README.md`);
+    if (!(most <= Number(claim[2]))) problems.push(`${most} MB of live heap is more than the ${claim[2]} MB in README.md (needs --expose-gc)`);
+  }
+  // Flat: what is kept must not grow with the length of the log.
+  if (!(heaps[3] <= heaps[0] * 1.5)) problems.push(`live heap grew from ${heaps[0]} MB to ${heaps[3]} MB during the run`);
+  for (const problem of problems) console.error(`FAIL  ${problem}`);
+  process.exitCode = problems.length ? 1 : 0;
 }

@@ -75,7 +75,7 @@ flowchart LR
   DB --> DA["dashboard"]
 ```
 
-The parser and the rules are pure functions: no files, network or clock. Everything else sits around them. Lines are processed one at a time, so a million-line log runs in about 9 seconds with a flat ~45 MB of memory.
+The parser and the rules are pure functions: no files, network or clock. Everything else sits around them. Lines are processed one at a time, so memory stays flat however long the log is. CI runs a million hostile lines through it on every pull request and fails if it doesn't manage at least 50,000 lines a second and at most 60 MB of memory in use.
 
 ## How it is tested
 
