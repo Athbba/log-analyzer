@@ -6,6 +6,14 @@ All notable changes, by milestone. The format follows
 request; [SPEC.md](SPEC.md) has the acceptance criteria and
 [docs/adr/](docs/adr/) the decisions behind them.
 
+## [Unreleased]
+
+### Fixed
+
+- Gzipped logs (`auth.log.2.gz`) are now read, from a file or stdin. Before,
+  every line was skipped as unrecognized and the report ended with "No
+  suspicious activity found."
+
 ## [1.0.1] - 2026-10-17
 
 ### Fixed

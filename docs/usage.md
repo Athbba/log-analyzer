@@ -11,6 +11,7 @@ Requires Node.js 22.13 or later (24 recommended).
 node bin/analyze.js samples/auth.log            # terminal report
 node bin/analyze.js samples/auth.log --json     # machine-readable output
 sudo cat /var/log/auth.log | node bin/analyze.js -   # read from stdin
+sudo node bin/analyze.js /var/log/auth.log.2.gz      # rotated logs, gzipped or not
 sudo node bin/analyze.js --follow /var/log/auth.log  # watch live, report incidents as they happen
 npm test                                        # run the tests
 npm run generate-sample                         # rebuild samples/auth.log
@@ -117,6 +118,7 @@ in full but only 500 are displayed; the chart shows at most 40 priority incident
 - `sshd`, and the `sshd-session` and `sshd-auth` processes used by OpenSSH 9.8 and later.
 - IPv6 addresses, Windows (CRLF) line endings, and input from stdin.
 - **Spoofed usernames.** Usernames come from the attacker and can contain text like `from 10.0.0.1 port 22`. The parser always takes the *last* `from … port …` on the line, which sshd itself writes.
+- **Gzipped logs**, from a file or stdin (not with `--follow`). They are recognized by their content, not their name. A cut-off gzip file is an error rather than a report on its first part.
 - Lines in no recognized format are counted and reported, not treated as errors.
 - **Hostile input.** Lines over 8 KiB are skipped and counted rather than buffered; sshd's own lines are far shorter. Every log-derived field in the terminal report is escaped, so a forged line can't send terminal escape sequences, fake extra report lines with newlines, or reorder text with Unicode bidi overrides. Adversarial lines of 7–8 KB parse in well under 5 ms each, and a test enforces that.
 
