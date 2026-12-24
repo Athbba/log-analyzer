@@ -174,7 +174,8 @@ test('CLI: --follow --json streams incident events and stops cleanly on SIGTERM'
 test('soak: a long hostile stream keeps live state bounded', async (t) => {
   const file = join(tempDir(t), 'auth.log');
   writeFileSync(file, '');
-  const live = startLive({ path: file, sinks: [], pollMs: 5, options: { limits: { maxKeys: 2000 } } });
+  const maxKeys = 2000;
+  const live = startLive({ path: file, sinks: [], pollMs: 5, options: { limits: { maxKeys } } });
   await sleep(30);
   // 98,000 failures from 49,000 addresses and 2,000 logins, written in bursts.
   for (let burst = 0; burst < 50; burst++) {
@@ -191,6 +192,16 @@ test('soak: a long hostile stream keeps live state bounded', async (t) => {
   const result = await live.stop();
   assert.equal(result.lines, 100_000);
   assert.equal(result.stats.unrecognized, 0, 'every line reaches the engine');
-  for (const [rule, { keys }] of Object.entries(sizes)) assert.ok(keys <= 3 * 2000, `${rule} holds ${keys} keys`);
+  // The cap is per map; these two rules add up several maps, the others have one.
+  /** @type {Record<string, number>} */
+  const maps = { 'account-change': 3, 'new-source': 2 };
+  for (const [rule, { keys }] of Object.entries(sizes)) {
+    assert.ok(keys <= (maps[rule] ?? 1) * maxKeys, `${rule} holds ${keys} keys`);
+  }
+  // The flood really filled the per-address maps, so the cap is what held them.
+  for (const map of ['brute-force: IPs', 'possible-breach: IPs', 'password-spray: sources']) {
+    const evicted = (result.health[map] ?? 0) + (result.health[`${map} (protected)`] ?? 0);
+    assert.ok(evicted > 0, `${map} never reached its cap`);
+  }
   assert.ok(live.tracker.size() === 0, 'every incident closed at shutdown');
 });
