@@ -6,15 +6,19 @@
   "tap": {
     "testFiles": [
       "test/parse.test.js",
-      "test/parse-properties.test.js",
+      "test/parse-messages.test.js",
+      "test/journal-lines.test.js",
+      "test/rule-state.test.js",
       "test/rules.test.js",
       "test/detectors.test.js",
       "test/known-networks.test.js",
+      "test/live-incidents.test.js",
+      "test/addresses.test.js",
       "test/lab-fixture.test.js",
       "test/attack.test.js",
-      "test/live-incidents.test.js",
       "test/config.test.js",
       "test/hostile-input.test.js",
+      "test/parse-properties.test.js",
       "test/engine-equivalence.test.js",
       "test/engine.test.js",
       "test/preauth.test.js"
