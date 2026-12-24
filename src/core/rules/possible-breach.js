@@ -14,6 +14,10 @@
 // be the payoff of guessing someone else's password. The Docker lab found
 // this false positive. If a brute force from the IP covers the login after
 // all, it is reported, at high.
+//
+// Nor is a login after a few connections that merely ended before login, with
+// no wrong password logged: ssh-copy-id does that on every run, as does Ctrl+C
+// at the password prompt. They still count towards the brute-force threshold.
 
 import { BoundedMap, TimeWindow } from '../bounded.js';
 import { sourceOf } from '../net.js';
@@ -24,7 +28,7 @@ import { sourceOf } from '../net.js';
 /** @typedef {import('../engine.js').RuleContext} RuleContext */
 /** @typedef {import('../engine.js').Rule} Rule */
 
-/** @typedef {{ time: number, count: number, user: string }} Failure */
+/** @typedef {{ time: number, count: number, user: string, logged: boolean }} Failure */
 
 /**
  * @typedef {object} IpState
@@ -44,7 +48,7 @@ export function createPossibleBreach(ctx) {
   const ips = new BoundedMap('possible-breach: IPs', limits.maxKeys, ctx.health, {
     keep: (s) => s.failures.length > 1 || s.attacks.length > 0 || s.low.length > 0,
   });
-  /** Low findings not reported (yet): key logins after other users' failures. */
+  /** Low findings not reported (yet): key logins after other users' failures, and logins after connections with no logged failure. */
   /** @type {WeakSet<PossibleBreachFinding>} */
   const held = new WeakSet();
   let nextSweep = -Infinity;
@@ -76,7 +80,7 @@ export function createPossibleBreach(ctx) {
         const state = ips.touch(source, newState);
         state.last = event.time;
         state.failures.dropBefore(event.time - lookbackMs);
-        state.failures.push({ time: event.time, count: event.count, user: event.user });
+        state.failures.push({ time: event.time, count: event.count, user: event.user, logged: event.method !== 'preauth' });
         return;
       }
       const state = ips.get(source);
@@ -103,7 +107,8 @@ export function createPossibleBreach(ctx) {
       state.last = event.time;
       if (finding.severity === 'low') {
         state.low.push(finding);
-        if (ignoreKeyLoginsAfterOthersFailures && event.method === 'publickey' && !finding.sameUser) {
+        const isOthersKeyLogin = ignoreKeyLoginsAfterOthersFailures && event.method === 'publickey' && !finding.sameUser;
+        if (isOthersKeyLogin || !before.some((f) => f.logged)) {
           held.add(finding);
           return;
         }

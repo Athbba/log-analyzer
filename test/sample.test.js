@@ -21,7 +21,9 @@ const incident = (ip) => incidents.find((i) => i.ip === ip);
 
 test('finds exactly the injected attacks in the sample log', () => {
   assert.equal(stats.unrecognized, 0);
-  assert.equal(stats.failures, 116);
+  // 116 "Failed" lines and repeats, and 22 connections that named a user and
+  // ended without one (the scanner's username probes).
+  assert.equal(stats.failures, 138);
   assert.equal(stats.successes, 44);
 
   assert.deepEqual(incidents.map((i) => [i.ip, i.severity, i.findings.map((f) => `${f.rule}:${f.severity}`)]), [

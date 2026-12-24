@@ -42,7 +42,7 @@ export async function analyzeStream(stream, { options = {}, year, now = Date.now
     tap?.({ text: line, lineNo, event, info });
   }
   /** @type {RunHealth} */
-  const health = { oversizedLines: splitter.oversized, maxLineLength, evicted: { ...engine.health.evicted } };
+  const health = { oversizedLines: splitter.oversized, maxLineLength, evicted: { ...parser.health.evicted, ...engine.health.evicted } };
   const incidents = toIncidents(engine.findings(), { ipv6Prefix: engine.options.ipv6Prefix });
   // Nothing to read is fine (a log right after rotation). Input with content
   // but no line with a timestamp wasn't analyzed at all, and "no incidents"
