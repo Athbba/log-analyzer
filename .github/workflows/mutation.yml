@@ -1,6 +1,6 @@
 # Mutation tests of src/core: changes the code in thousands of small ways and
-# counts how many the tests notice. Takes about 20 minutes, so it runs only
-# where the core or its tests change, and weekly. See docs/adr/0025.
+# counts how many the tests notice. Too slow for every change, so it runs only
+# where the core changes, and weekly, in four parts. See docs/adr/0025.
 name: Mutation tests
 
 on:
@@ -19,8 +19,21 @@ concurrency:
 
 jobs:
   mutation:
+    name: mutation (${{ matrix.part }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: rules 1
+            files: src/core/rules/[a-d]*.js
+          - part: rules 2
+            files: src/core/rules/[!a-d]*.js
+          - part: engine
+            files: src/core/engine.js,src/core/bounded.js,src/core/parse.js,src/core/incidents.js,src/core/live-incidents.js
+          - part: rest
+            files: src/core/*.js,!src/core/engine.js,!src/core/bounded.js,!src/core/parse.js,!src/core/incidents.js,!src/core/live-incidents.js
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,12 +43,15 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm ci --prefix tools/mutation
-      - run: npm run mutation
+      - run: npm run mutation -- --mutate "$FILES"
+        env:
+          FILES: ${{ matrix.files }}
+          PROPERTY_RUNS: 300 # thousands of runs make up for the fewer cases in each
       - name: Keep the report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: mutation-report
+          name: mutation-report ${{ matrix.part }}
           path: reports/mutation/
           if-no-files-found: warn
           retention-days: 14
