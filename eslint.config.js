@@ -11,7 +11,8 @@ const NODE_GLOBALS = Object.fromEntries([
 ].map((name) => [name, 'readonly']));
 
 export default [
-  { ignores: ['node_modules/', 'coverage/', 'reports/', '.stryker-tmp/'] },
+  // tools/semgrep holds code that is wrong on purpose.
+  { ignores: ['node_modules/', 'coverage/', 'reports/', '.stryker-tmp/', 'tools/'] },
   js.configs.recommended,
   {
     files: ['src/dashboard/dashboard.js'],

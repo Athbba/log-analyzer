@@ -137,3 +137,20 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # The project's own rules, with proof that they fire (docs/adr/0025).
+  semgrep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - name: Install Semgrep, checking every hash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/semgrep"
+          "$RUNNER_TEMP/semgrep/bin/pip" install --quiet --require-hashes -r tools/semgrep/requirements.txt
+      - name: Check the rules, then the code
+        run: PATH="$RUNNER_TEMP/semgrep/bin:$PATH" node scripts/semgrep.js

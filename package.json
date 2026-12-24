@@ -20,6 +20,7 @@
     "generate-sample": "node scripts/generate-sample-log.js",
     "bench": "node --expose-gc scripts/bench.js",
     "eval": "node scripts/eval.js",
+    "semgrep": "node scripts/semgrep.js",
     "lab": "node scripts/lab.js run",
     "lab:fixture": "node scripts/lab.js run --out test/fixtures/lab/auth.log"
   },
