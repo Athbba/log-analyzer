@@ -59,8 +59,9 @@ test('an attack across a rotation is one attack', (t) => {
 });
 
 test('files without a year are ordered across New Year, by when they were last written', (t) => {
-  const { dir, run } = inDir(t, { a: line('Dec 30 09:00:00'), b: line('Jan  2 09:00:00'), c: line('Feb  9 09:00:00') });
-  for (const [name, when] of [['a', '2024-01-01'], ['b', '2024-02-01'], ['c', '2024-02-10']]) utimesSync(join(dir, name), new Date(when), new Date(when));
+  // Months in an order that no single guess of the year gives, on any day.
+  const { dir, run } = inDir(t, { a: line('Jun  5 09:00:00'), b: line('Mar  2 09:00:00'), c: line('Feb  9 09:00:00') });
+  for (const [name, when] of [['a', '2022-06-06'], ['b', '2023-03-03'], ['c', '2024-02-10']]) utimesSync(join(dir, name), new Date(when), new Date(when));
   assert.deepEqual(JSON.parse(run('c', 'b', 'a', '--json').stdout).files.map((f) => f.name), ['a', 'b', 'c']);
 });
 
