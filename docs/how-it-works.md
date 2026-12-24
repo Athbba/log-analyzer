@@ -117,7 +117,7 @@ The engine was checked against the original implementation, which is kept unchan
 
 ## Speed and memory
 
-`npm run bench` generates a deliberately hostile synthetic log in memory: 70% of lines are single guesses from ever-new random IPs, as from a large botnet, mixed with brute-force bursts, logins, logouts and sudo noise. It then analyzes it. Measured on my Windows laptop with Node 24.21 for v1.0.0:
+`npm run bench` generates a deliberately hostile synthetic log in memory: 70% of lines are single guesses from ever-new random IPs, as from a large botnet, mixed with brute-force bursts, logins, logouts and sudo noise. It then analyzes it. CI repeats it on every pull request and fails if it falls short of the numbers in the README; its machine runs the million lines in 7.5 s (~134,000 lines/s) with a live heap of 46–50 MB. Measured on my Windows laptop with Node 24.21 for v1.0.0:
 
 | 1M lines, all eight rules | time | live heap after GC at 25 / 50 / 75 / 100% |
 |---|---|---|
@@ -159,9 +159,10 @@ The synthetic sample only contains formats the generator knows about, so the ana
 
 ### Test suites
 
-137 tests using Node's built-in `node:test`. Run them with `npm test`. On Windows one is skipped (the SIGTERM test, since Windows has no catchable SIGTERM); CI runs all of them on Linux.
+More than 260 tests using Node's built-in `node:test`. Run them with `npm test`. On Windows one is skipped (the SIGTERM test, since Windows has no catchable SIGTERM); CI runs all of them on Linux.
 
 - `test/parse.test.js`: each line type, `message repeated` counting, spoofed usernames, IPv6, RFC 3339, the December-to-January year change, unreadable lines.
+- `test/parse-properties.test.js`: statements that hold for any line, over 20,000 generated ones per run: no username can change the address, outcome or count of an attempt, and chunking, NUL bytes and repeats change nothing they shouldn't.
 - `test/detectors.test.js`: each rule's thresholds and boundaries (4 vs 5 failures, a window exactly 10 minutes wide, 00:59 vs 01:00 vs 05:00), plus each way an account change can or can't be linked to a break-in.
 - `test/lab-fixture.test.js`: the recorded lab log produces exactly its labelled incidents, the label check fails when an attack step is removed or an unlabelled attack is added, and current OpenSSH/sudo formats parse.
 - `test/engine-equivalence.test.js`: fast-check generates thousands of random event streams (attacks, logins, sessions, sudo and account changes on a few IPs and users) and requires the engine and the frozen original rules to agree.
@@ -222,11 +223,14 @@ For the four newer rules the tests were written alongside the rules rather than 
 ```sh
 npm ci              # install the development tools (there are no runtime dependencies)
 npm run check       # lint, type check and tests, exactly as CI runs them
+npm run semgrep     # the project's Semgrep rules (needs Semgrep, see below)
+npm run mutation    # mutation tests, about 20 minutes (npm ci --prefix tools/mutation first)
 ```
 
 - **Lint:** ESLint with the recommended rules plus `no-eval`, `no-implied-eval` and `no-new-func`.
 - **Types:** JSDoc annotations checked by `tsc --checkJs` in strict mode. There is no build step; the `.js` files run as they are.
-- **CI:** every pull request runs lint, type check, and tests on Node 22 and 24. `main` only accepts pull requests whose checks pass.
+- **Semgrep:** [`tools/semgrep/rules.yml`](../tools/semgrep/rules.yml) forbids what must never happen here, such as values in SQL text or a program started outside `src/io/journal.js`. Install it with `pip install --require-hashes -r tools/semgrep/requirements.txt`.
+- **CI:** every pull request runs lint, type check, tests on Node 22 and 24, the evaluation, the Docker lab, the dashboard in Chrome, a real systemd journal, Semgrep, CodeQL and the benchmark ([ADR-0025](adr/0025-quality-checks.md)). `main` only accepts pull requests whose checks pass.
 
 The plan and the reasoning behind it live in [SPEC.md](../SPEC.md) (goals, non-goals, acceptance criteria), [PLAN.md](../PLAN.md) (tasks and how each is verified) and [docs/adr/](adr/) (architecture decision records).
 
@@ -253,6 +257,8 @@ samples/auth.log                the generated sample
 scripts/lab.js                  runs the Docker lab and checks its log against labels
 lab/                            Docker lab: SSH target, clients, attack scenarios
 scripts/bench.js                speed and memory benchmark
+scripts/semgrep.js              checks the Semgrep rules, then the code
+tools/                          Semgrep rules and mutation tests, with their own dependencies
 scripts/eval.js                 precision and recall on labelled data, written to docs/evaluation.md
 scripts/lib/corpus.js           the seeded, labelled synthetic corpus
 docs/detections.md              every rule: what it reads, tuning, false positives
