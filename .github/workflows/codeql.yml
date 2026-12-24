@@ -41,6 +41,13 @@ jobs:
           config: |
             paths-ignore:
               - tools/semgrep/rules.js # wrong on purpose
-      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - id: analyze
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: /language:${{ matrix.language }}
+      # The check on a pull request covers only the lines it changes. This counts
+      # every result, without details: the log is public, the alerts are not.
+      - name: Count all results
+        env:
+          SARIF: ${{ steps.analyze.outputs.sarif-output }}
+        run: jq -s '[.[].runs[].results[]] | "\(length) results in the whole repository"' "$SARIF"/*.sarif | tee -a "$GITHUB_STEP_SUMMARY"
