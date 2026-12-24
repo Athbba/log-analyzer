@@ -42,7 +42,11 @@ const REPEATED_RE = /^message repeated (\d+) times: \[ (.*)\]$/;
 // The username is attacker-controlled and may itself contain "from 10.0.0.1 port 22",
 // so it is matched greedily: the address is always the last "from … port …".
 const FAILED_RE = /^Failed (\S+) for (invalid user )?(.*) from (\S+) port (\d+)(?: ssh2)?(?::.*?)?(?: \[preauth\])?$/;
-const ACCEPTED_RE = /^Accepted (\S+) for (.*) from (\S+) port (\d+)(?: ssh2)?(?::.*)?$/;
+const ACCEPTED_RE = /^Accepted (\S+) for (.*) from (\S+) port (\d+)(?: ssh2)?(?::(.*))?$/;
+// What follows a publickey login: " ED25519 SHA256:…", or an MD5 fingerprint from
+// before OpenSSH 6.8 or with FingerprintHash md5. Certificates ("ED25519-CERT
+// SHA256:… ID …") don't match: they are often issued anew for every login.
+const KEY_RE = /^ ([A-Z0-9-]{1,32} (?:SHA256:[A-Za-z0-9+/]{43}|(?:MD5:)?[0-9a-f]{2}(?::[0-9a-f]{2}){15}))(?:, .*)?$/;
 // The end of a connection that named a user but never logged in. ("Disconnected
 // from user alice …", without "authenticating", is the end of a session.) The
 // address is again the last one. "Disconnecting …: <reason>" lines are left out:
@@ -170,7 +174,8 @@ export function createParser({ year, now }) {
     if (repeated) return null;
     if ((m = ACCEPTED_RE.exec(msg))) {
       counted.delete(connection(m[3], m[4]));
-      return { type: 'success', ...base, ip: m[3], user: m[2], method: m[1], count: 1 };
+      const key = m[1] === 'publickey' && m[5] !== undefined ? KEY_RE.exec(m[5])?.[1] : undefined;
+      return { type: 'success', ...base, ip: m[3], user: m[2], method: m[1], count: 1, ...(key !== undefined && { key }) };
     }
     if ((m = SESSION_CLOSED_RE.exec(msg))) return { type: 'logout', ...base, user: m[1] };
 

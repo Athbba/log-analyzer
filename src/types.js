@@ -22,8 +22,9 @@
  */
 
 /**
- * A successful SSH login ("Accepted publickey for …").
- * @typedef {EventBase & { type: 'success', ip: string, user: string, method: string, count: 1 }} SuccessEvent
+ * A successful SSH login ("Accepted publickey for …"). `key` is the type and
+ * fingerprint of the user's key, e.g. "ED25519 SHA256:…", where sshd logs one.
+ * @typedef {EventBase & { type: 'success', ip: string, user: string, method: string, count: 1, key?: string }} SuccessEvent
  */
 
 /**

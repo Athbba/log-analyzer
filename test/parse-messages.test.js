@@ -47,6 +47,27 @@ test('sudo: the user is read from the start of the message, and only from comman
   }
 });
 
+test('a key login says which key, by type and fingerprint', () => {
+  const login = (/** @type {string} */ rest, method = 'publickey') => {
+    const event = at(`sshd[1]: Accepted ${method} for alice from 192.0.2.1 port 22 ssh2${rest}`);
+    assert.ok(event?.type === 'success', rest);
+    assert.deepEqual([event.user, event.ip], ['alice', '192.0.2.1']);
+    return event;
+  };
+  const sha = `SHA256:${'aB3+/'.repeat(8)}xyz`;
+  const md5 = Array(16).fill('0f').join(':');
+  for (const key of [`ED25519 ${sha}`, `ED25519-SK ${sha}`, `RSA MD5:${md5}`, `RSA ${md5}`]) assert.equal(login(`: ${key}`).key, key);
+  assert.equal(login(`: RSA ${sha}, extra`).key, `RSA ${sha}`, 'what the login method adds is not part of the key');
+
+  // Not a key the user has: a certificate (often a new one for every login), or the client machine's.
+  assert.equal('key' in login(`: ED25519-CERT ${sha} ID alice (serial 7) CA RSA ${sha}`), false);
+  assert.equal('key' in login(`: ED25519 ${sha}, client user "alice"`, 'hostbased'), false);
+  // Nor anything that isn't exactly a fingerprint.
+  for (const other of ['', ': ', `: ${sha}`, `:ED25519 ${sha}`, `: ED25519 ${sha}x`, `: ED25519 ${sha.slice(0, -1)}`, `: ed25519 ${sha}`, `: RSA ${md5}:0f`, `: x ED25519 ${sha}`, `: ED25519 ${sha} x`]) {
+    assert.equal('key' in login(other), false, other);
+  }
+});
+
 test('a message counts only from the program that writes it', () => {
   assert.equal(at('CRON[1]: Accepted password for root from 192.0.2.1 port 22 ssh2'), null);
   assert.equal(at('my sshd[1]: Accepted password for root from 192.0.2.1 port 22 ssh2'), null);
