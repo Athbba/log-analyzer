@@ -6,15 +6,18 @@ Back to the [README](../README.md). Each rule's tuning and false positives are i
 
 ## Measured quality
 
-On a labelled corpus of 40 synthetic three-day logs (160 attacks, many deliberately below the thresholds, plus benign lookalikes) and on the Docker-lab recording, with default settings ([full results](evaluation.md), regenerated and checked by CI):
+On a labelled corpus of 40 synthetic three-day logs (183 attacks, many deliberately below the thresholds, plus benign lookalikes) and on the Docker-lab recording, with default settings ([full results](evaluation.md), regenerated and checked by CI):
 
 | Rule | Recall | Precision | Where it misses / what trips it |
 |---|---|---|---|
-| Brute force | 89% | 95% | misses 3–4 guesses; trips on several typos behind one NAT |
+| Brute force | 89% | 100% | misses 3–4 guesses |
 | Password spray | 69% | 100% | misses sprays of 3–5 accounts (below the default of 6) |
-| Distributed brute force | 56% | 62% | misses 2–3 sources; trips on a misconfigured internal service (100% precision once internal networks are trusted) |
-| New source | 100% | 38% | trips on travel and on the first users through an office NAT; inherent, hence never high |
+| Distributed brute force | 59% | 61% | misses 2–3 sources; trips on a misconfigured internal service, mostly at low severity (100% precision once internal networks are trusted) |
+| Possible breach (high) | 96% | 100% | misses a break-in whose lines were wiped |
+| New source | 100% | 50% | trips on travel and on the first users through an office NAT; inherent, hence never high, and low in all of these cases |
 | Log tampering | 96% | 76% | misses holes shorter than 2 hours; trips on maintenance downtime |
+
+Someone alerted on medium and high incidents, as with `--discord`, gets 129 alerts for these 40 logs, 1 of them false ([ADR-0022](adr/0022-fewer-false-alerts.md) has how it got down from 34).
 
 On the lab recording every labelled attack is caught with no false positives. The corpus was written by the same person as the rules, so it can only contain cases that were thought of: these numbers show where the thresholds sit, not how the tool will do on real traffic.
 
@@ -24,13 +27,13 @@ On the lab recording every labelled attack is caught with no false positives. Th
 
 Five or more failed logins from one IP within ten minutes, which are also fail2ban's defaults. Overlapping windows merge into one finding per attack, which lists the usernames tried and how many of them don't exist on the server.
 
-The hard part is counting correctly. sshd records one failed attempt on several lines: a PAM "authentication failure" line, an "Invalid user" line, and a "Failed password" line. Only the `Failed …` line is counted; counting all of them would roughly double the total. The system logger also collapses repeated identical lines into `message repeated 5 times: [ … ]`, and that one line counts as five failures. In the sample, 16 of attacker A's 36 failures appear only inside such lines.
+The hard part is counting correctly. sshd records one failed attempt on several lines: a PAM "authentication failure" line, an "Invalid user" line, and a "Failed password" line. Only the `Failed …` line is counted; counting all of them would roughly double the total. The exception is a connection that ends before login with no `Failed …` line at all, which is how attempts look on a server that only accepts keys: it counts once ([ADR-0019](adr/0019-connections-that-end-before-login.md)). The system logger also collapses repeated identical lines into `message repeated 5 times: [ … ]`, and that one line counts as five failures. In the sample, 16 of attacker A's 36 failures appear only inside such lines.
 
 The rule uses a sliding window rather than a total for the whole file. With a total, a user who mistypes their password five times over a month would look like an attacker.
 
 ### Possible breach
 
-For every successful login, the rule counts failed logins from the same IP in the previous 30 minutes. The severity split is what makes this rule useful. One failure a few seconds before a login is almost always a typo, as with bob in the sample, so it is low. Five or more, or a login during a brute force from that IP, is how a successful password-guessing attack looks, so it is high.
+For every successful login, the rule counts failed logins from the same IP in the previous 30 minutes. The severity split is what makes this rule useful. One failure a few seconds before a login is almost always a typo, as with bob in the sample, so it is low, and it no longer counts against whoever logs in next from the same office address. Five or more, or a login during a brute force from that IP, is how a successful password-guessing attack looks, so it is high.
 
 ### Unusual hour
 
@@ -93,7 +96,7 @@ The code is a functional core with an imperative shell. Parsing and detection (`
 ```mermaid
 flowchart LR
   subgraph shell["Imperative shell (I/O)"]
-    IN["auth.log<br/>file, stdin or --follow"] --> RD["line reader<br/>length cap, rotation"]
+    IN["auth.log<br/>file, stdin, --follow<br/>or --journal"] --> RD["line reader<br/>length cap, rotation"]
   end
   subgraph core["Functional core (pure)"]
     PA["parser<br/>year resolver"] --> EN["engine<br/>8 rules, bounded state"]
@@ -168,8 +171,12 @@ The synthetic sample only contains formats the generator knows about, so the ana
 - `test/config.test.js`: the config file round trip, rejection of typos and wrong types, flags overriding the file, and the IP and network helpers.
 - `test/follow.test.js`: the follower on real files: partial lines, rotation by rename, copytruncate, truncation, a file that disappears.
 - `test/live-incidents.test.js`, `test/live.test.js`: incident events (one opened, one escalated), shutdown, truncation as tampering, the CLI with `--follow --json` and SIGTERM, `--discord` with the URL from `.env`, and a 100,000-line soak run with state bounded.
+- `test/resume.test.js`: restarting with `--state`: missed lines, attacks that span the restart, rotated, copied, gzipped and truncated logs, and SIGTERM and SIGKILL through the CLI.
+- `test/several-files.test.js`: a log split by logrotate, in any order, across New Year, and with files that are unreadable or there twice.
+- `test/journal.test.js`: the systemd journal: forged and hostile entries, restarts, journalctl failing, and unreadable journals being errors. `scripts/journal-check.js` repeats the main cases on a real one.
 - `test/discord.test.js`: the Discord sink against a local mock webhook: dedup, hostile content kept inert, 429 with `retry_after`, 5xx retries, 4xx not retried, a slow server not blocking the caller, the rate limit, a full queue, and a hanging server at shutdown.
 - `test/store.test.js`, `test/sql-rules.test.js`: what `--db` stores, drill-down from a finding to its raw lines, hostile strings stored as data, the schema version, read-only access, live mode storage, and the SQL rules matching the JavaScript ones.
+- `test/retention.test.js`: limits on the database: what goes by age and by size, what is kept, and the file staying near its limit.
 - `test/dashboard.test.js`: hostile usernames rendered inert on every page, security headers on every response, methods, Host and cross-site refusal, result caps, and loopback-only binding.
 - `test/attack.test.js`: the ATT&CK technique of every rule and kind of account change, and the labels in the terminal, JSON, live JSON lines and SQLite, plus the links in `docs/detections.md`.
 - `test/sample.test.js`: an end-to-end check that the sample log produces exactly the incidents in its answer key ([full report](usage.md#the-full-report-for-the-sample-log)), plus the command line (exit codes, `--json`, stdin, bad arguments).
@@ -231,8 +238,12 @@ src/core/                       the pure core: parser, year inference, engine, r
 src/core/rules/                 one file per detection (eight rules)
 src/io/                         reading lines from files and stdin; the streaming analysis
 src/io/follow.js, src/io/live.js  following a log through rotation; live mode
+src/io/state.js, rotated.js     carrying on after a restart: the state file, finding the position again
+src/io/log-files.js             several files, put in order and read as one log
+src/core/journal.js, src/io/journal.js  the systemd journal, as auth.log lines
 src/io/sinks/                   live outputs: terminal, JSON lines, Discord
 src/io/store.js, sql-rules.js   SQLite storage, drill-down, and two rules in SQL
+src/io/retention.js             limits on the database, by age and size
 bin/dashboard.js, src/dashboard/  local read-only dashboard: server, queries, HTML views
 src/parse.js, src/detectors.js  stable entry points: parseLines(), analyze()
 src/report.js                   terminal and JSON output

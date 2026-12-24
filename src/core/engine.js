@@ -13,6 +13,7 @@
 // log's own clock moves on.
 
 import { Health } from './bounded.js';
+import { KnownNetworks } from './known-networks.js';
 import { resolveOptions } from './options.js';
 import { createAccountChange } from './rules/account-change.js';
 import { createBruteForce } from './rules/brute-force.js';
@@ -35,6 +36,7 @@ import { createUnusualHour } from './rules/unusual-hour.js';
  * @typedef {object} RuleContext
  * @property {ResolvedOptions} options
  * @property {Health} health
+ * @property {KnownNetworks} knownNetworks  Where each user logs in from, up to the event before this one.
  * @property {(finding: Finding) => void} emit  Report a new finding.
  * @property {(finding: Finding) => void} update  Report that a finding changed (same object).
  */
@@ -49,6 +51,8 @@ import { createUnusualHour } from './rules/unusual-hour.js';
  * @property {(info: LineInfo) => void} [onLine]  Every recognized line, for rules about the log itself.
  * @property {(signal: SourceSignal) => void} [onSignal]  Something the shell saw about the input (truncation).
  * @property {(finding: Finding) => void} [materialize]  Fill in derived fields before the finding is handed out.
+ * @property {() => unknown} [save]  What it learned from more of the log than a restart can re-read, as JSON.
+ * @property {(saved: any) => boolean} [restore]  Takes that back; false if it doesn't fit the current settings.
  * @property {() => { keys: number, entries: number }} size  State held, for bounded-memory tests.
  */
 
@@ -86,6 +90,7 @@ export const RULES = /** @type {RuleFactory[]} */ ([
 export function createEngine(options = {}, { onFinding, keepFindings = true, rules: factories = RULES } = {}) {
   const resolved = resolveOptions(options);
   const health = new Health();
+  const knownNetworks = new KnownNetworks(resolved, health);
   /** @type {Finding[]} */
   const kept = [];
   /** @type {WeakMap<Finding, { rule: Rule, published: boolean }>} */
@@ -105,6 +110,7 @@ export function createEngine(options = {}, { onFinding, keepFindings = true, rul
     const ctx = {
       options: resolved,
       health,
+      knownNetworks,
       emit(finding) {
         meta.set(finding, { rule: rules[index], published: false });
         if (keepFindings) kept.push(finding);
@@ -127,9 +133,15 @@ export function createEngine(options = {}, { onFinding, keepFindings = true, rul
     if (!jump && jumpVotes > 0) health.drop('engine: unconfirmed forward time jumps');
     jumpVotes = 0;
     if (time > clock) {
-      clock = time;
-      for (const rule of rules) rule.onAdvance?.(clock);
+      advanceTo(time);
     }
+  }
+
+  /** @param {number} time */
+  function advanceTo(time) {
+    clock = time;
+    knownNetworks.advance(clock);
+    for (const rule of rules) rule.onAdvance?.(clock);
   }
 
   /**
@@ -153,6 +165,7 @@ export function createEngine(options = {}, { onFinding, keepFindings = true, rul
     push(event) {
       observe(event.time);
       for (const rule of rules) rule.onEvent(event);
+      if (event.type === 'success') knownNetworks.learn(event.user, knownNetworks.networkOf(event.ip), event.time);
     },
 
     /**
@@ -177,10 +190,7 @@ export function createEngine(options = {}, { onFinding, keepFindings = true, rul
      * @param {number} time
      */
     advance(time) {
-      if (time > clock) {
-        clock = time;
-        for (const rule of rules) rule.onAdvance?.(clock);
-      }
+      if (time > clock) advanceTo(time);
     },
 
     /** Completes changed findings and hands them to `onFinding`. */
@@ -199,6 +209,24 @@ export function createEngine(options = {}, { onFinding, keepFindings = true, rul
     findings() {
       this.flush();
       return kept;
+    },
+
+    /**
+     * What the rules learned, to be given to `restore` after a restart. The
+     * rest of their state is rebuilt by reading the recent log again.
+     * @returns {Record<string, unknown>}
+     */
+    save() {
+      return Object.fromEntries(rules.flatMap((rule) => (rule.save ? [[rule.name, rule.save()]] : [])));
+    },
+
+    /**
+     * To be called before any event.
+     * @param {Record<string, unknown>} saved
+     * @returns {string[]}  The rules that could not use theirs.
+     */
+    restore(saved) {
+      return rules.filter((rule) => rule.restore && saved[rule.name] !== undefined && !rule.restore(saved[rule.name])).map((rule) => rule.name);
     },
 
     /** State held by each rule. */

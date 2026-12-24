@@ -126,7 +126,7 @@ test('new source lookalike: an office network that several colleagues already us
   const people = ['alice', 'bob', 'carol', 'dave', 'erin', 'frank'];
   const baseline = people.map((u, i) => ok(`10.0.${10 + i}.5`, u, i, 'publickey'));
   const office = people.map((u, i) => ok('10.0.2.1', u, DAY + 60 + i * 5, 'password'));
-  assert.deepEqual(run([...baseline, ...office], {}, 'new-source'), ['new-source medium 10.0.2.1', 'new-source medium 10.0.2.1'],
+  assert.deepEqual(run([...baseline, ...office], {}, 'new-source'), ['new-source low 10.0.2.1', 'new-source low 10.0.2.1'],
     'the first two get reported; after that two other users have used it');
   assert.equal(run([...baseline, ...office], { newSource: { sharedNetworkUsers: 0 } }, 'new-source').length, 6, '0 turns this off');
 });
@@ -204,4 +204,103 @@ test('breach: a key login after someone else mistyped from the same IP is not re
   const later = [0, 1, 2, 3].map((m) => fail(office, 'root', m * 0.1));
   assert.deepEqual(run([...later, ok(office, 'dave', 0.5, 'publickey'), fail(office, 'root', 0.6)], {}, 'possible-breach'),
     ['possible-breach high 10.0.1.20'], 'held back, then reported high once a brute force covers it');
+});
+
+// --- Colleagues who mistype behind one address ---
+
+const OFFICE = '10.0.2.1';
+/** Mistypes `times` times, then logs in a few seconds later. */
+const typo = (user, minute, times = 1, ip = OFFICE) => [fail(ip, user, minute, { count: times }), ok(ip, user, minute + 0.1)];
+
+test('breach: colleagues who each mistype once and log in stay low, however many there are', () => {
+  const morning = ACCOUNTS.flatMap((u, i) => typo(u, i * 3, i % 3 === 0 ? 2 : 1));
+  assert.deepEqual([...new Set(run(morning, {}, 'possible-breach'))], [`possible-breach low ${OFFICE}`]);
+  assert.ok(run(morning, { typoAttempts: 0 }, 'possible-breach').includes(`possible-breach high ${OFFICE}`), 'can be turned off');
+});
+
+test('brute force: colleagues mistyping within ten minutes are not one, a real one among them is', () => {
+  const rush = ACCOUNTS.flatMap((u, i) => typo(u, i));
+  assert.deepEqual(run(rush, {}, 'brute-force'), []);
+  assert.deepEqual(run(rush, { typoAttempts: 0 }, 'brute-force'), [`brute-force high ${OFFICE}`]);
+  const guesses = [0, 1, 2, 3, 4].map((i) => fail(OFFICE, 'root', i + 0.5));
+  const both = [...rush, ...guesses].sort((a, b) => a.time - b.time);
+  assert.deepEqual(run(both, {}, 'brute-force'), [`brute-force high ${OFFICE}`]);
+});
+
+test('brute force: a login does not take back guesses that belong to an attack, or more than a typo', () => {
+  const attempts = (events) => {
+    const engine = createEngine();
+    for (const e of events) engine.push(e);
+    return engine.findings().flatMap((f) => (f.rule === 'brute-force' ? [f.attempts] : []));
+  };
+  const under = [0, 1, 2, 3, 4].map((i) => fail(OFFICE, i < 2 ? 'bob' : 'root', i));
+  assert.deepEqual(attempts([...under, ok(OFFICE, 'bob', 5), fail(OFFICE, 'root', 6)]), [6]);
+  // Three failures and a login, then two more: five in the window.
+  const three = [0, 1, 2].map((i) => fail(OFFICE, 'bob', i));
+  assert.deepEqual(attempts([...three, ok(OFFICE, 'bob', 3), fail(OFFICE, 'root', 4), fail(OFFICE, 'root', 5)]), [5]);
+  // Someone else's typo in between takes nothing from the attack on root.
+  const root = [0, 1, 2, 3, 4].map((i) => fail(OFFICE, 'root', i));
+  assert.deepEqual(attempts([...root, ...typo('bob', 2.5)].sort((a, b) => a.time - b.time)), [5]);
+  // Two and a login, then four: only the four count, and a fifth makes an attack of five.
+  const four = [4, 5, 6, 7].map((i) => fail(OFFICE, 'root', i));
+  assert.deepEqual(attempts([...three.slice(1), ok(OFFICE, 'bob', 3), ...four]), []);
+  assert.deepEqual(attempts([...three.slice(1), ok(OFFICE, 'bob', 3), ...four, fail(OFFICE, 'root', 8)]), [5]);
+});
+
+test('breach: guesses at accounts that never logged in still count, among typos or not', () => {
+  const guesses = ACCOUNTS.slice(0, 5).map((u, i) => fail(OFFICE, u, i * 3));
+  assert.deepEqual(run([...guesses, ok(OFFICE, 'erin', 15)], {}, 'possible-breach'), [`possible-breach high ${OFFICE}`]);
+  const typos = [...typo('grace', 1), ...typo('heidi', 4)];
+  const mixed = [...guesses, ...typos, ok(OFFICE, 'erin', 15)].sort((a, b) => a.time - b.time);
+  assert.equal(run(mixed, {}, 'possible-breach').at(-1), `possible-breach high ${OFFICE}`);
+});
+
+test('breach: more than a couple of failures before a login are not a typo', () => {
+  // Three guesses at bob and a login as him, then two at carol: the three still count.
+  const events = [...typo('bob', 0, 3), fail(OFFICE, 'carol', 12), fail(OFFICE, 'carol', 13), ok(OFFICE, 'carol', 14)];
+  assert.deepEqual(run(events, {}, 'possible-breach'), [`possible-breach low ${OFFICE}`, `possible-breach high ${OFFICE}`]);
+  // One at a time, spread out, is as many as three at once.
+  const slow = [0, 4, 8].map((m) => fail(OFFICE, 'bob', m));
+  assert.deepEqual(run([...slow, ok(OFFICE, 'bob', 9), ...events.slice(2)], {}, 'possible-breach'),
+    [`possible-breach low ${OFFICE}`, `possible-breach high ${OFFICE}`]);
+});
+
+test('breach: a login that ends an attack does not clear the failures before it', () => {
+  // The attacker gets into bob on the second try, after four at others, then goes on to dave.
+  const attack = [...ACCOUNTS.slice(5, 9).map((u, i) => fail('198.51.100.7', u, i * 3)), fail('198.51.100.7', 'bob', 12), ok('198.51.100.7', 'bob', 13), ok('198.51.100.7', 'dave', 14)];
+  assert.deepEqual(run(attack, {}, 'possible-breach'), Array(2).fill('possible-breach high 198.51.100.7'));
+});
+
+// --- An account's own networks ---
+
+test('distributed lookalike: hosts with an expired credential, in a network the account logs in from', () => {
+  const runners = (minute) => Array.from({ length: 12 }, (_, i) => fail(`10.0.5.${30 + (i % 6)}`, 'deploy', minute + i));
+  assert.deepEqual(run([ok('10.0.5.10', 'deploy', 0, 'publickey'), ...runners(5)], {}, 'distributed-brute-force'), ['distributed-brute-force low deploy']);
+  assert.deepEqual(run([ok('10.0.5.10', 'deploy', 0, 'publickey'), ...runners(5), ok('10.0.5.31', 'deploy', 20)], {}, 'distributed-brute-force'),
+    ['distributed-brute-force high deploy'], 'an attack from inside that gets in is no less serious');
+  assert.deepEqual(run([ok('10.0.5.10', 'alice', 0, 'publickey'), ...runners(5)], {}, 'distributed-brute-force'),
+    ['distributed-brute-force medium deploy'], "someone else's network does not count");
+  assert.deepEqual(run([ok('10.0.5.10', 'deploy', 0, 'publickey'), ...runners(91 * 24 * 60)], {}, 'distributed-brute-force'),
+    ['distributed-brute-force medium deploy'], 'nor one not used for 90 days');
+});
+
+test('distributed: an attack from outside is found although the account logs in elsewhere', () => {
+  const login = ok('10.0.5.10', 'deploy', 0, 'publickey');
+  const inside = Array.from({ length: 8 }, (_, i) => fail(`10.0.5.${30 + i}`, 'deploy', 5 + i));
+  // One source outside is enough, before the finding or after it.
+  for (const minute of [5, 20]) {
+    const events = [login, ...inside, fail('192.0.2.7', 'deploy', minute)].sort((a, b) => a.time - b.time);
+    assert.deepEqual(run(events, {}, 'distributed-brute-force'), ['distributed-brute-force medium deploy'], `at minute ${minute}`);
+  }
+});
+
+test('new source: a password login from another internal network is low, from outside medium', () => {
+  const day = 24 * 60;
+  const from = (home, ip) => run([ok(home, 'bob', 0), ok(ip, 'bob', 2 * day)], {}, 'new-source');
+  for (const [home, ip] of [['10.0.1.5', '10.0.2.1'], ['10.0.1.5', '192.168.4.4'], ['172.16.0.1', '172.31.9.9'], ['fd00:1::5', 'fd00:2::5'], ['::ffff:10.0.1.5', '10.0.2.1']]) {
+    assert.deepEqual(from(home, ip), [`new-source low ${ip}`], `${home} to ${ip}`);
+  }
+  for (const [home, ip] of [['10.0.1.5', '198.51.100.9'], ['10.0.1.5', '172.32.0.1'], ['10.0.1.5', '2001:db8::1'], ['203.0.113.5', '10.0.2.1']]) {
+    assert.deepEqual(from(home, ip), [`new-source medium ${ip}`], `${home} to ${ip}`);
+  }
 });

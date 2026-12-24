@@ -41,6 +41,7 @@ const EXTENDED_DEFAULTS = {
   trustedNetworks: [],
   ipv6Prefix: 64,
   ignoreKeyLoginsAfterOthersFailures: true,
+  typoAttempts: 2, // as for spraying: once or twice is a typo
   spray: { enabled: true, minUsers: 6, windowMs: HOUR, maxAttemptsPerUser: 2, countInvalidUsers: false },
   distributed: { enabled: true, minSources: 4, minAttempts: 8, windowMs: HOUR, countInvalidUsers: false, ignoreUsers: [] },
   newSource: { enabled: true, learningMs: DAY, prefixV4: 24, prefixV6: 64, rememberMs: 90 * DAY, sharedNetworkUsers: 2 },

@@ -35,6 +35,7 @@ briefly not existing, and through an attacker emptying it. It must run on Linux
   every incident, give sinks up to 5 s to deliver, exit 0. A second signal exits
   at once (130).
 - No offset is persisted between runs: a restart starts at the end again.
+  (Since [ADR-0021](0021-surviving-a-restart.md), `--state` changes this.)
 
 ## Consequences
 

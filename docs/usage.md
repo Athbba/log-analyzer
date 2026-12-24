@@ -11,7 +11,10 @@ Requires Node.js 22.13 or later (24 recommended).
 node bin/analyze.js samples/auth.log            # terminal report
 node bin/analyze.js samples/auth.log --json     # machine-readable output
 sudo cat /var/log/auth.log | node bin/analyze.js -   # read from stdin
+sudo node bin/analyze.js /var/log/auth.log.2.gz      # rotated logs, gzipped or not
+sudo node bin/analyze.js /var/log/auth.log*          # all rotated files, as one log
 sudo node bin/analyze.js --follow /var/log/auth.log  # watch live, report incidents as they happen
+sudo node bin/analyze.js --journal --follow          # the same without an auth.log (Debian 12 and later)
 npm test                                        # run the tests
 npm run generate-sample                         # rebuild samples/auth.log
 ```
@@ -20,8 +23,14 @@ npm run generate-sample                         # rebuild samples/auth.log
 Options:
   --json              Print the results as JSON (with --follow: one JSON object per line)
   --follow            Keep watching the log, through rotation, and report incidents as they happen
+  --journal           Read the systemd journal instead of a file, for servers without an auth.log
   --from-start        With --follow, read what is already in the file first
+  --state <file>      With --follow, remember the position and what was learned in this file, and
+                      carry on from there after a restart (--from-start then only applies the first time)
   --discord           Send alerts to the Discord webhook in DISCORD_WEBHOOK_URL (or .env)
+  --db <file>         Also store the lines, events, incidents and findings in this SQLite file
+  --db-keep <time>    Remove data older than this from the database, e.g. 90d (default: keep all)
+  --db-max-size <n>   Remove the oldest data when it gets larger, e.g. 500MB, 2GB (default: no limit)
   --config <file>     Settings file (default log-analyzer.config.json, if it exists)
   --print-config      Print the effective settings as a config file and exit
   --threshold <n>     Failed logins from one IP that count as brute force (default 5)
@@ -33,7 +42,22 @@ Options:
   -h, --help          Show this help
 ```
 
-The exit status is 0 if nothing high-severity was found, 1 if something was, and 2 for bad arguments, a bad config file, or an unreadable log, so the tool can gate a cron job or CI step.
+The exit status is 0 if nothing high-severity was found, 1 if something was, and 2 for bad arguments, a bad config file, or a log that can't be read, so the tool can gate a cron job or CI step. A log with content but no line in a recognized format counts as unreadable; an empty one doesn't, since logrotate leaves those behind.
+
+### Several files
+
+Give all the files logrotate made, in any order, and they are read as one log: attacks that cross a rotation are found, and the report lists the line each file starts at. They are put in order by their first line. Every file must be readable: one that isn't, or two with the same first line (`auth.log.1` next to `auth.log.1.gz`), is an error (exit 2) rather than a report on part of the logs. Classic syslog lines have no year, so files whose modification time was lost and that cross a New Year may need copying with `cp -p`.
+
+### Servers without an auth.log
+
+Debian 12 and later log only to the systemd journal unless rsyslog is installed. `--journal` reads it, for a report or with `--follow` and `--state`, exactly like a file:
+
+```sh
+sudo node bin/analyze.js --journal
+sudo node bin/analyze.js --journal --follow --state /var/lib/log-analyzer/state.json
+```
+
+It needs `journalctl`, and either root or a user in the `systemd-journal` group. If it can't read all of the journal it stops with an error (exit 2). One thing is better than with a file: the journal records who really sent a message, so a login line forged by a local user is ignored. How it works and its limits: [ADR-0023](adr/0023-reading-the-systemd-journal.md).
 
 ### Configuration
 
@@ -64,6 +88,36 @@ That is the Docker-lab break-in, replayed into a file a few lines at a time: the
 
 It survives logrotate in both modes (rename-and-create, and copytruncate) and the file briefly disappearing. It reports the file shrinking with no rotated copy beside it as log tampering, at high severity. Memory stays flat, because rule state is bounded and incidents close after 24 hours without news (`live.incidentIdle`). Ctrl+C or SIGTERM stops it cleanly: it reads what is left, closes the open incidents, and gives pending alerts up to 5 seconds. With `--json`, each incident event is one JSON object per line, for piping into other tools.
 
+#### Restarts
+
+By default a restart begins at the end of the log, and what was logged in the meantime is never looked at. With `--state` it carries on where it left off:
+
+```sh
+sudo node bin/analyze.js --follow --state /var/lib/log-analyzer/state.json /var/log/auth.log
+```
+
+- Lines written while it was down are analyzed, also if the log was rotated since (renamed, copied, or gzipped).
+- An attack that spans the restart is still one attack: guesses on both sides add up, and an incident already reported is only reported again if it escalates.
+- The networks each user logs in from stay known, so the new-source rule doesn't learn for another 24 hours.
+- If the log was cut short in the meantime without being rotated, that is reported as tampering. If the saved position can't be found at all, the log is read from its start, with a notice.
+
+The file holds usernames and networks but no log lines, and only its owner can read it. After a crash (rather than a stop), the last few seconds may be reported twice. A damaged state file is an error; delete it to start over. How it works and its limits: [ADR-0021](adr/0021-surviving-a-restart.md).
+
+#### Running as a service
+
+[deploy/log-analyzer.service](../deploy/log-analyzer.service) is a systemd unit for a server with the analyzer in `/opt/log-analyzer` and Node.js in `/usr/bin/node`. It runs as a throwaway user that can read logs through the `adm` group (Debian and Ubuntu) and write only to `/var/lib/log-analyzer`, where it keeps its state.
+
+```sh
+sudo cp deploy/log-analyzer.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now log-analyzer
+journalctl -u log-analyzer -f    # the incidents
+```
+
+On a server without an `auth.log`, use the `--journal` line in the unit instead.
+
+The first start begins at the end of the log. For Discord alerts, add `--discord` to `ExecStart` and put `DISCORD_WEBHOOK_URL=…` in `/etc/log-analyzer.env`, owned by root with mode 0600.
+
 ### Discord alerts
 
 `--discord` sends one alert when an incident opens at medium or above, and one more when it escalates: one attack is one alert, however many lines it writes. Alerts are queued and rate-limited (5 at once, then 20 a minute), retried with backoff when Discord is busy, and never slow detection down. Log content in an alert sits inside a code block with mentions disabled, so a username like `@everyone` or a markdown link stays inert text.
@@ -83,6 +137,14 @@ The tool reads it with Node's own `.env` support and never prints it. Thresholds
 ```sh
 node bin/analyze.js samples/auth.log --db runs.db
 ```
+
+The database keeps everything unless told otherwise. For live mode, set a limit, or a long attack can fill the disk:
+
+```sh
+sudo node bin/analyze.js --follow --db /var/lib/log-analyzer/runs.db --db-keep 90d --db-max-size 2GB /var/log/auth.log
+```
+
+`--db-keep` removes reports made longer ago, and lines and closed incidents of live runs that are older. `--db-max-size` removes the oldest data first, raw lines before incidents; the file can exceed it by a few megabytes. The dashboard says when lines were removed. In the config file they are `storage.keep` and `storage.maxSize` ([ADR-0024](adr/0024-limits-on-the-database.md)).
 
 Two rules, brute force and unusual hour, are also written in SQL (`src/io/sql-rules.js`). They are a second, independent implementation. Tests require them to produce exactly the findings of the JavaScript rules on the sample, the lab recording, 29 corpus logs, and 300 random event streams. The one exception is logs with spliced lines, which the tampering rule reports: there the streaming engine follows file order while SQL orders by time ([ADR-0015](adr/0015-sqlite-storage.md)).
 ### Dashboard
@@ -115,9 +177,11 @@ in full but only 500 are displayed; the chart shows at most 40 priority incident
 - Classic syslog timestamps (`Sep  7 03:39:12`). These have no year. The first line takes `--year`, or else the most recent year that doesn't put it in the future. Each later line takes whichever year puts it closest to the line before, so New Year works in both directions: Dec 31 → Jan 1 moves to the next year, and a late Dec 31 line arriving after Jan 1 stays in the old one.
 - RFC 3339 timestamps (`2026-09-07T03:39:12.123456+00:00`), used by newer Debian and Ubuntu. The offset is ignored so times stay on the server clock.
 - `sshd`, and the `sshd-session` and `sshd-auth` processes used by OpenSSH 9.8 and later.
+- Servers that only accept keys. sshd's default log level has no `Failed …` line for a rejected key there, so connections that end before login are counted instead, once each ([ADR-0019](adr/0019-connections-that-end-before-login.md)).
 - IPv6 addresses, Windows (CRLF) line endings, and input from stdin.
 - **Spoofed usernames.** Usernames come from the attacker and can contain text like `from 10.0.0.1 port 22`. The parser always takes the *last* `from … port …` on the line, which sshd itself writes.
-- Lines in no recognized format are counted and reported, not treated as errors.
+- **Gzipped logs**, from a file or stdin (not with `--follow`). They are recognized by their content, not their name. A cut-off gzip file is an error rather than a report on its first part.
+- Lines in no recognized format are counted and reported, not treated as errors, unless no line at all is recognized. A clean report on a log with skipped lines says "No suspicious activity found in the lines that could be read."
 - **Hostile input.** Lines over 8 KiB are skipped and counted rather than buffered; sshd's own lines are far shorter. Every log-derived field in the terminal report is escaped, so a forged line can't send terminal escape sequences, fake extra report lines with newlines, or reorder text with Unicode bidi overrides. Adversarial lines of 7–8 KB parse in well under 5 ms each, and a test enforces that.
 
 ## The full report for the sample log
@@ -128,7 +192,7 @@ attacks hidden among normal traffic (see [how it works](how-it-works.md#sample-d
 ```text
 SSH auth log analysis: samples/auth.log
 1,316 lines, 2026-09-07 00:17:01 to 2026-09-10 23:17:02
-116 failed logins, 44 successful logins
+138 failed logins, 44 successful logins
 
 Rules:
   brute force      5+ failed logins from one IP within 10m

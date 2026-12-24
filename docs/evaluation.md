@@ -4,12 +4,25 @@
 
 Precision and recall of the rules that have labelled attacks to find, measured on two kinds of data:
 
-- **Synthetic corpus:** 40 seeded datasets of three days each (25,747 lines, 160 labelled attacks; half classic syslog, half RFC 3339 across the end of DST). Attack sizes are random and **deliberately straddle the default thresholds**, so recall below 100% is expected and shows where the thresholds sit. Each dataset also contains benign lookalikes: office NAT typos, roaming users, a misconfigured internal service, travelling users, maintenance downtime, NTP clock steps, and DST. See [scripts/lib/corpus.js](../scripts/lib/corpus.js).
+- **Synthetic corpus:** 40 seeded datasets of three days each (26,285 lines, 183 labelled attacks; half classic syslog, half RFC 3339 across the end of DST). Attack sizes are random and **deliberately straddle the default thresholds**, so recall below 100% is expected and shows where the thresholds sit. Each dataset also contains benign lookalikes: office NAT typos, roaming users, a misconfigured internal service, travelling users, maintenance downtime, NTP clock steps, and DST. See [scripts/lib/corpus.js](../scripts/lib/corpus.js).
 - **Docker lab:** the recorded run in [test/fixtures/lab/](../test/fixtures/lab/), written by real OpenSSH 10, sudo and rsyslog (4 labelled attacks).
 
-A finding counts as a true positive if it matches a malicious item its rule is meant or allowed to catch: the same subject (IP or IPv6 /64, user, or the log), and a span overlapping the time of the item, from 10 minutes before it to an hour after. Recall counts each item once, under the rule meant to catch it. Every other finding of these rules is a false positive. Possible breach, unusual hour and account change are context rules with no separate ground truth here; their behaviour is covered by the sample log, the lab, and the tests.
+A finding counts as a true positive if it matches a malicious item its rule is meant or allowed to catch: the same subject (IP or IPv6 /64, user, or the log), and a span overlapping the time of the item, from 10 minutes before it to an hour after. Recall counts each item once, under the rule meant to catch it. Every other finding of these rules is a false positive. Possible breach counts only when high: a low one is a typo by design. Unusual hour and account change are context rules with no separate ground truth here; their behaviour is covered by the sample log, the lab, and the tests.
 
 **Read these numbers for what they are.** The synthetic data was written alongside the rules, by the same author, so it can only test the cases that were thought of. Real traffic will be messier. The value of the corpus is in the trade-offs it makes visible: which attacks fall below the thresholds, and which benign patterns trip the rules.
+
+## Alerts (synthetic corpus)
+
+What someone watching would be told about: incidents of medium severity or higher, from **all** rules, which is what `--discord` sends by default. An alert is false if none of its findings matches an attack. Attacks are not all alerted on: some are below the thresholds, and a stolen SSH key used from a new network is reported, but only at low severity.
+
+| Settings | Alerts | False | Precision | Attacks | Alerted on |
+|---|---|---|---|---|---|
+| defaults | 129 | 1 | 99% | 183 | 129 (70%) |
+| internal networks trusted | 128 | 0 | 100% | 183 | 129 (70%) |
+
+False alerts by cause, defaults:
+
+- distributed-brute-force (medium) on misconfigured service: 1
 
 ## Results: defaults
 
@@ -19,10 +32,11 @@ Settings: out of the box.
 
 | Rule | Attacks | Detected | Recall | Findings | False positives | Precision |
 |---|---|---|---|---|---|---|
-| brute-force | 27 | 24 | 89% | 39 | 2 | 95% |
+| brute-force | 27 | 24 | 89% | 53 | 0 | 100% |
 | password-spray | 49 | 34 | 69% | 34 | 0 | 100% |
-| distributed-brute-force | 34 | 19 | 56% | 29 | 11 | 62% |
-| new-source | 24 | 24 | 100% | 63 | 39 | 38% |
+| distributed-brute-force | 34 | 20 | 59% | 31 | 12 | 61% |
+| possible-breach | 23 | 22 | 96% | 22 | 0 | 100% |
+| new-source | 24 | 24 | 100% | 78 | 39 | 50% |
 | log-tampering | 26 | 25 | 96% | 34 | 8 | 76% |
 
 False positives by cause:
@@ -31,7 +45,7 @@ False positives by cause:
 - new-source on office NAT typos: 19
 - distributed-brute-force on misconfigured service: 11
 - log-tampering on maintenance downtime: 8
-- brute-force on office NAT typos: 2
+- distributed-brute-force on roaming user: 1
 
 ### Docker lab
 
@@ -40,6 +54,7 @@ False positives by cause:
 | brute-force | 2 | 2 | 100% | 3 | 0 | 100% |
 | password-spray | 1 | 1 | 100% | 1 | 0 | 100% |
 | distributed-brute-force | 1 | 1 | 100% | 1 | 0 | 100% |
+| possible-breach | 0 | 0 | n/a | 1 | 0 | 100% |
 
 
 ## Results: internal networks trusted
@@ -50,17 +65,17 @@ Settings: `trustedNetworks: ["10.0.0.0/8"]`.
 
 | Rule | Attacks | Detected | Recall | Findings | False positives | Precision |
 |---|---|---|---|---|---|---|
-| brute-force | 27 | 24 | 89% | 39 | 2 | 95% |
+| brute-force | 27 | 24 | 89% | 53 | 0 | 100% |
 | password-spray | 49 | 34 | 69% | 34 | 0 | 100% |
-| distributed-brute-force | 34 | 19 | 56% | 18 | 0 | 100% |
-| new-source | 24 | 24 | 100% | 44 | 20 | 55% |
+| distributed-brute-force | 34 | 20 | 59% | 19 | 0 | 100% |
+| possible-breach | 23 | 22 | 96% | 22 | 0 | 100% |
+| new-source | 24 | 24 | 100% | 59 | 20 | 66% |
 | log-tampering | 26 | 25 | 96% | 34 | 8 | 76% |
 
 False positives by cause:
 
 - new-source on travelling user: 20
 - log-tampering on maintenance downtime: 8
-- brute-force on office NAT typos: 2
 
 ### Docker lab
 
@@ -69,6 +84,7 @@ False positives by cause:
 | brute-force | 2 | 2 | 100% | 3 | 0 | 100% |
 | password-spray | 1 | 1 | 100% | 1 | 0 | 100% |
 | distributed-brute-force | 1 | 1 | 100% | 1 | 0 | 100% |
+| possible-breach | 0 | 0 | n/a | 1 | 0 | 100% |
 
 ## Where the thresholds sit (synthetic corpus, defaults)
 
@@ -84,7 +100,7 @@ False positives by cause:
 
 | Sources | Attacks | Detected | Recall |
 |---|---|---|---|
-| 2–3 | 12 | 1 | 8% |
+| 2–3 | 12 | 2 | 17% |
 | 4–5 | 8 | 6 | 75% |
 | 6–9 | 14 | 12 | 86% |
 
@@ -92,7 +108,7 @@ and by total attempts:
 
 | Attempts | Attacks | Detected | Recall |
 |---|---|---|---|
-| 2–7 | 14 | 0 | 0% |
+| 2–7 | 14 | 1 | 7% |
 | 8–14 | 12 | 11 | 92% |
 | 15–27 | 8 | 8 | 100% |
 

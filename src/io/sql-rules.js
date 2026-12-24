@@ -4,6 +4,9 @@
 // stored run be re-examined with different settings without re-reading the
 // log.
 //
+// The SQL brute force counts every failure: it is the rule with `typoAttempts`
+// 0, which is how the tests compare the two.
+//
 // Ordering follows the engine's: by time, then by line, so lines with the same
 // timestamp count in the order they were written.
 
