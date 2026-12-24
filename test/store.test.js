@@ -99,6 +99,37 @@ test('schema: versioned, reopened as is, refused when newer; read-only is read-o
   }
 });
 
+test('live: what was read is in the database before the state says so, also when killed', async (t) => {
+  const { appendFileSync, writeFileSync } = await import('node:fs');
+  const { startLive } = await import('../src/io/live.js');
+  const dir = mkdtempSync(join(tmpdir(), 'store-live-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'auth.log');
+  writeFileSync(file, '');
+  const store = openStore(join(dir, 'runs.db'));
+  const run = store.beginRun({ source: file, mode: 'follow', options: {} });
+  // A second connection sees only what is committed.
+  const other = openStore(join(dir, 'runs.db'), { readOnly: true });
+  const stored = () => /** @type {any} */ (other.db.prepare('SELECT (SELECT COUNT(*) FROM lines) AS lines, (SELECT COUNT(*) FROM incidents) AS incidents').get());
+  /** @type {[number, number][]} */
+  const atSave = [];
+  const live = startLive({
+    path: file, pollMs: 5, checkpointMs: 0, fromStart: true, tap: store.tap(run, 64),
+    state: { saved: null, save: (s) => { atSave.push([/** @type {any} */ (s.position).offset, stored().lines]); } },
+    sinks: [{ name: 'sqlite', onIncident: (e) => store.saveLiveEvent(run, e), onIdle: () => store.flush(), close: async () => store.flush() }],
+  });
+  t.after(() => live.stop()); // or a failed check would leave it running
+  await live.ready;
+  const line = '2026-10-17T13:00:00+00:00 web01 sshd[9]: Failed password for deploy from 198.51.100.23 port 1 ssh2\n';
+  for (let i = 0; i < 6; i++) appendFileSync(file, line);
+  for (let i = 0; i < 200 && stored().incidents === 0; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual({ ...stored() }, { lines: 6, incidents: 1 }, 'while still running');
+  await live.stop();
+  for (const [offset, lines] of atSave) assert.equal(lines, offset / line.length);
+  other.close();
+  store.close();
+});
+
 test('live mode stores each incident once, updates it as it changes, and marks it closed at shutdown', async (t) => {
   const { appendFileSync, writeFileSync } = await import('node:fs');
   const { setTimeout: sleep } = await import('node:timers/promises');
