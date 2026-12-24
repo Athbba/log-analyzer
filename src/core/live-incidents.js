@@ -8,8 +8,9 @@
 //   updated    anything else: more attempts, another low finding
 //   closed     no new findings for idleMs; its state is forgotten
 //
-// Both the number of open incidents and the findings kept per incident are
-// capped, so memory is bounded however long the follower runs.
+// The open incidents, the findings kept per incident and the sources whose
+// incidents are numbered are all capped, so memory is bounded however long the
+// follower runs.
 
 import { SEVERITIES } from './options.js';
 import { sourceOf } from './net.js';
@@ -19,7 +20,9 @@ import { sourceOf } from './net.js';
 
 /**
  * @typedef {object} LiveIncident
- * @property {string} id  Stable for the incident's life, e.g. "ip 198.51.100.7 #1".
+ * @property {string} id  Stable for the incident's life and never reused in a run,
+ *   e.g. "ip 198.51.100.7 #1". The number goes up for each incident of a source,
+ *   but can skip ahead once sources have been forgotten (docs/adr/0019).
  * @property {string} key  What it groups by, e.g. "ip 198.51.100.7".
  * @property {string | null} ip
  * @property {string | null} subject
@@ -56,16 +59,39 @@ const latestOf = (f) => Math.max(f.time, 'until' in f ? f.until : f.time, 'logge
  * @param {number} [options.idleMs]  Close an incident after this long without findings.
  * @param {number} [options.maxOpen]  Open incidents kept; the least recently active closes first.
  * @param {number} [options.maxFindingsPerIncident]
+ * @param {number} [options.maxNumbered]  Sources whose last incident number is remembered; the
+ *   one that opened an incident least recently is forgotten first.
  */
-export function createIncidentTracker({ ipv6Prefix = 64, idleMs = 24 * 60 * 60_000, maxOpen = 10_000, maxFindingsPerIncident = 500 } = {}) {
+export function createIncidentTracker({
+  ipv6Prefix = 64, idleMs = 24 * 60 * 60_000, maxOpen = 10_000, maxFindingsPerIncident = 500, maxNumbered = 10_000,
+} = {}) {
   /** Open incidents by key, least recently active first. */
   /** @type {Map<string, LiveIncident>} */
   const open = new Map();
   /** Which incident each finding was filed under. */
   /** @type {WeakMap<Finding, LiveIncident>} */
   const filed = new WeakMap();
+  /** The last incident number of each key, least recently opened first. */
   /** @type {Map<string, number>} */
   const opened = new Map();
+  /** The highest number among forgotten keys. A key not in `opened` may be one of them, so it is numbered from here. */
+  let forgotten = 0;
+
+  /**
+   * The next incident id for `key`, never one already given out.
+   * @param {string} key
+   */
+  function nextId(key) {
+    const n = (opened.get(key) ?? forgotten) + 1;
+    opened.delete(key);
+    opened.set(key, n);
+    if (opened.size > maxNumbered) {
+      const [oldestKey, last] = /** @type {[string, number]} */ (opened.entries().next().value);
+      opened.delete(oldestKey);
+      forgotten = Math.max(forgotten, last);
+    }
+    return `${key} #${n}`;
+  }
 
   /** @param {Finding} f */
   function keyOf(f) {
@@ -94,9 +120,7 @@ export function createIncidentTracker({ ipv6Prefix = 64, idleMs = 24 * 60 * 60_0
       if (!incident) {
         incident = open.get(key);
         if (!incident) {
-          const n = (opened.get(key) ?? 0) + 1;
-          opened.set(key, n);
-          incident = { id: `${key} #${n}`, key, ip, subject, severity: finding.severity, time: finding.time, last: latestOf(finding), findings: [], droppedFindings: 0 };
+          incident = { id: nextId(key), key, ip, subject, severity: finding.severity, time: finding.time, last: latestOf(finding), findings: [], droppedFindings: 0 };
           if (open.size >= maxOpen) {
             const [oldestKey, oldest] = /** @type {[string, LiveIncident]} */ (open.entries().next().value);
             open.delete(oldestKey);
@@ -149,5 +173,7 @@ export function createIncidentTracker({ ipv6Prefix = 64, idleMs = 24 * 60 * 60_0
     /** Open incidents, least recently active first. */
     open: () => [...open.values()],
     size: () => open.size,
+    /** How many keys have their last incident number remembered. */
+    numbered: () => opened.size,
   };
 }
