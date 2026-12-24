@@ -24,7 +24,8 @@ export function parseIp(text) {
 function parseIpv4(text) {
   const parts = text.split('.');
   if (parts.length !== 4) return null;
-  const bytes = parts.map((p) => (/^\d{1,3}$/.test(p) ? Number(p) : NaN));
+  // No leading zeros: some systems read 010 as 8.
+  const bytes = parts.map((p) => (/^(0|[1-9]\d{0,2})$/.test(p) ? Number(p) : NaN));
   return bytes.every((b) => b >= 0 && b <= 255) ? bytes : null;
 }
 
@@ -33,14 +34,14 @@ function parseIpv6(text) {
   if (!/^[0-9a-fA-F:.]{2,45}$/.test(text)) return null;
   const halves = text.split('::');
   if (halves.length > 2) return null;
-  /** @param {string} half */
-  const groups = (half) => {
+  /** @param {string} half @param {boolean} isEnd  Only the end of an address can be written as IPv4. */
+  const groups = (half, isEnd) => {
     if (half === '') return [];
     const parts = half.split(':');
     /** @type {number[]} */
     const out = [];
     for (const [i, part] of parts.entries()) {
-      if (i === parts.length - 1 && part.includes('.')) {
+      if (isEnd && i === parts.length - 1 && part.includes('.')) {
         const v4 = parseIpv4(part);
         if (!v4) return null;
         out.push((v4[0] << 8) | v4[1], (v4[2] << 8) | v4[3]);
@@ -52,8 +53,8 @@ function parseIpv6(text) {
     }
     return out;
   };
-  const head = groups(halves[0]);
-  const tail = halves.length === 2 ? groups(halves[1]) : [];
+  const head = groups(halves[0], halves.length === 1);
+  const tail = halves.length === 2 ? groups(halves[1], true) : [];
   if (!head || !tail) return null;
   const missing = 8 - head.length - tail.length;
   if (halves.length === 1 ? missing !== 0 : missing < 1) return null;
