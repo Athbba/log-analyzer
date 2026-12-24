@@ -80,7 +80,7 @@ sudo node bin/analyze.js --follow --state /var/lib/log-analyzer/state.json /var/
 - The networks each user logs in from stay known, so the new-source rule doesn't learn for another 24 hours.
 - If the log was cut short in the meantime without being rotated, that is reported as tampering. If the saved position can't be found at all, the log is read from its start, with a notice.
 
-The file holds usernames and networks but no log lines, and only its owner can read it. After a crash (rather than a stop), the last few seconds may be reported twice. A damaged state file is an error; delete it to start over. How it works and its limits: [ADR-0020](adr/0020-surviving-a-restart.md).
+The file holds usernames and networks but no log lines, and only its owner can read it. After a crash (rather than a stop), the last few seconds may be reported twice. A damaged state file is an error; delete it to start over. How it works and its limits: [ADR-0021](adr/0021-surviving-a-restart.md).
 
 #### Running as a service
 
