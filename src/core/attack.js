@@ -18,8 +18,10 @@ export const TECHNIQUES = /** @type {const} */ ({
   'T1003.008': { name: 'OS Credential Dumping: /etc/passwd and /etc/shadow', tactics: ['Credential Access'] },
   'T1021.004': { name: 'Remote Services: SSH', tactics: ['Lateral Movement'] },
   'T1136.001': { name: 'Create Account: Local Account', tactics: ['Persistence'] },
+  'T1098': { name: 'Account Manipulation', tactics: ['Persistence', 'Privilege Escalation'] },
   'T1098.004': { name: 'Account Manipulation: SSH Authorized Keys', tactics: ['Persistence', 'Privilege Escalation'] },
   'T1098.007': { name: 'Account Manipulation: Additional Local or Domain Groups', tactics: ['Persistence', 'Privilege Escalation'] },
+  'T1531': { name: 'Account Access Removal', tactics: ['Impact'] },
   'T1685': { name: 'Disable or Modify Tools', tactics: ['Defense Impairment'] },
   'T1685.006': { name: 'Disable or Modify Tools: Clear Linux or Mac System Logs', tactics: ['Defense Impairment'] },
 });
@@ -54,6 +56,8 @@ export function techniquesFor(finding) {
     ids = [];
     if (finding.created) ids.push('T1136.001');
     if (finding.privilegedGroups.length > 0) ids.push('T1098.007');
+    if (finding.uidFrom !== undefined || finding.shell || finding.password === 'changed' || finding.password === 'unlocked') ids.push('T1098');
+    if (finding.deleted || finding.password === 'locked') ids.push('T1531');
   } else if (finding.rule === 'sudo-abuse') {
     ids = ['T1548.003'];
     if (finding.kind === 'wrong-password') ids.push('T1110.001');

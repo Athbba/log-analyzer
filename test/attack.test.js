@@ -52,6 +52,17 @@ test('an account change maps by what changed: a new account, admin rights, or bo
   assert.deepEqual(ids(change(true, ['sudo', 'adm'])), ['T1136.001', 'T1098.007']);
 });
 
+test('an account change maps by what else changed, too', () => {
+  const other = (/** @type {object} */ facts) => ids({ ...change(false, []), ...facts });
+  assert.deepEqual(other({ password: 'changed' }), ['T1098']);
+  assert.deepEqual(other({ password: 'unlocked' }), ['T1098']);
+  assert.deepEqual(other({ password: 'locked' }), ['T1531']);
+  assert.deepEqual(other({ deleted: true }), ['T1531']);
+  assert.deepEqual(other({ uidFrom: 0, uid: 1 }), ['T1098']);
+  assert.deepEqual(other({ shell: { from: null, to: '/bin/sh' } }), ['T1098']);
+  assert.deepEqual(other({ shell: { from: null, to: '/bin/sh' }, password: 'locked' }), ['T1098', 'T1531']);
+});
+
 test('sudo abuse maps by what was tried', () => {
   const sudo = (/** @type {string} */ kind, /** @type {string[]} */ risks = []) => ids({ ...SAMPLES['sudo-abuse'], kind, risks });
   assert.deepEqual(sudo('not-allowed'), ['T1548.003']);

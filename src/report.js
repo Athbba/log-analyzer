@@ -156,7 +156,7 @@ function ruleSummary(options) {
     `  brute force      ${options.threshold}+ failed logins from one IP within ${duration(options.windowMs)}`,
     `  possible breach  a login from an IP with failed logins in the previous ${duration(options.lookbackMs)}`,
     `  unusual hour     a login between ${pad2(from)}:00 and ${pad2((to + 23) % 24)}:59`,
-    `  account change   a new user, or a user added to ${options.adminGroups.join('/')}; high if made from an IP that broke in`,
+    `  account change   a new, deleted or changed user, or one added to ${options.adminGroups.join('/')}; high if made from an IP that broke in`,
   ];
   const { spray, distributed, newSource, newKey, sudoAbuse, tampering } = options;
   if (spray.enabled) {
@@ -278,10 +278,14 @@ export function describe(f) {
     case 'log-tampering':
       return [f.detail, f.kind === 'gap' ? `from ${stamp(f.time)} to ${stamp(f.until)}` : `noticed at line ${num(f.line)}`];
     case 'account-change': {
-      const rootUid = f.uid === 0 ? ' with UID 0 (same as root)' : '';
-      const lines = [f.created
-        ? `new user ${f.user}${rootUid}${f.groups.length ? `, member of ${f.groups.join(', ')}` : ''}`
-        : `${f.user} added to ${f.groups.join(', ')}`];
+      const what = [];
+      if (f.created) what.push(`new user ${f.user}${f.uid === 0 ? ' with UID 0 (same as root)' : ''}${f.groups.length ? `, member of ${f.groups.join(', ')}` : ''}`);
+      else if (f.groups.length > 0) what.push(`${f.user} added to ${f.groups.join(', ')}`);
+      if (f.deleted) what.push(`user ${f.user} deleted`);
+      if (f.uidFrom !== undefined) what.push(`UID of ${f.user} changed from ${f.uidFrom} to ${f.uid}${f.uid === 0 ? ' (same as root)' : ''}`);
+      if (f.shell) what.push(`login shell of ${f.user} changed${f.shell.from === null ? '' : ` from ${f.shell.from || 'the default'}`} to ${f.shell.to || 'the default'}`);
+      if (f.password) what.push(`password of ${f.user} ${f.password}`);
+      const lines = [what.join('; ')];
       const ips = f.sessionIps.join(' or ');
       lines.push(f.by
         ? `by ${f.by} via sudo, ${ips ? `in a session from ${ips}` : `but ${f.by} had no SSH session open`}`
