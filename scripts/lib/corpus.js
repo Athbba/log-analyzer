@@ -6,8 +6,8 @@
 // - attacks with randomized size, some deliberately below the default
 //   thresholds, so recall is measured rather than assumed;
 // - benign lookalikes: office NAT typos, roaming users, a misconfigured
-//   internal service, travelling users, new SSH keys, maintenance gaps, clock
-//   steps and, in the RFC 3339 datasets, the end of daylight saving time.
+//   internal service, travelling users, new SSH keys, everyday and refused sudo
+//   commands, maintenance gaps, clock steps and, in the RFC 3339 datasets, the end of daylight saving time.
 //
 // Ground truth says what is malicious, not what a rule should fire on. Each
 // malicious item names its primary rule (the one meant to catch it, for
@@ -355,6 +355,91 @@ export function generateDataset(seed) {
     // A key planted some other way (a hole in a web application), so the log
     // has nothing before it. Nobody ever logs in as backup.
     plantedKey('planted key, no break-in in the log', `192.0.2.${r3.int(201, 250)}`, r3.pick(['deploy', 'alice', 'erin', 'backup']), START + r3.int(1, 2) * DAY + r3.int(0, 23 * 60) * MIN);
+  }
+
+  // sudo, again with its own random numbers.
+  const r4 = portRandom = prng(seed * 32_452_843 + 17);
+  /** @param {number} day */
+  const workTime = (day) => START + day * DAY + r4.int(9 * 60, 16 * 60) * MIN;
+  /** One line from sudo, for a command it ran or refused. @param {number} at @param {string} user @param {string} command @param {string} [refusal] */
+  const sudo = (at, user, command, refusal) =>
+    emit(at, 'sudo', null, `${user.padStart(8)} : ${refusal ? `${refusal} ; ` : ''}TTY=pts/0 ; PWD=/home/${user} ; USER=root ; COMMAND=${command}`);
+  const WRONG = '3 incorrect password attempts';
+  const NOT_SUDOER = 'user NOT in sudoers';
+  const HASHES = '/usr/bin/cat /etc/shadow';
+  /** Someone at their usual desk. @param {'alice' | 'bob' | 'carol' | 'dave' | 'erin'} user */
+  const atDesk = (user) => {
+    const at = workTime(r4.int(0, 2));
+    session(USERS[user].home, user, at - 5 * MIN, USERS[user].method, 60);
+    return { at, key: `${user} ${USERS[user].home}` };
+  };
+  if (r4.chance(0.4)) {
+    const { at, key } = atDesk('dave');
+    sudo(at, 'dave', '/usr/bin/apt-get update', WRONG);
+    sudo(at + 20_000, 'dave', '/usr/bin/apt-get update');
+    lookalike('mistyped sudo password', key, at, at);
+  }
+  if (r4.chance(0.15)) {
+    // A hard one: someone who can't remember it.
+    const { at, key } = atDesk('dave');
+    for (let k = r4.int(2, 4); k > 0; k--) sudo(at + k * 30_000, 'dave', '/usr/bin/apt-get update', WRONG);
+    lookalike('forgotten sudo password', key, at, at + 2 * MIN);
+  }
+  if (r4.chance(0.25)) {
+    const user = /** @type {'alice' | 'bob' | 'erin'} */ (r4.pick(['alice', 'bob', 'erin']));
+    const { at, key } = atDesk(user);
+    sudo(at, user, '/usr/bin/apt-get install htop', NOT_SUDOER);
+    lookalike('user without sudo rights', key, at, at);
+  }
+  if (r4.chance(0.15)) {
+    // A monitoring agent whose sudo rule was forgotten, every five minutes.
+    const at = workTime(r4.int(0, 2));
+    const checks = r4.int(6, 60);
+    for (let k = 0; k < checks; k++) sudo(at + k * 5 * MIN, 'nagios', '/usr/lib/nagios/plugins/check_disk', NOT_SUDOER);
+    lookalike('monitoring agent without its sudo rule', 'user nagios', at, at + checks * 5 * MIN);
+  }
+  if (r4.chance(0.2)) {
+    const { at, key } = atDesk('dave');
+    sudo(at, 'dave', r4.pick([HASHES, '/usr/bin/rm /var/log/syslog.7.gz', '/usr/bin/systemctl stop rsyslog']));
+    lookalike('admin work that looks risky', key, at, at);
+  }
+  // Last, so that a finding is traced to one of the others first.
+  for (let n = r4.int(1, 4); n > 0; n--) {
+    const { at, key } = atDesk('dave');
+    for (let k = r4.int(1, 5); k > 0; k--) {
+      sudo(at + k * MIN, 'dave', r4.pick(['/usr/bin/apt-get upgrade', '/usr/bin/systemctl restart nginx', '/usr/bin/systemctl restart rsyslog', '/usr/bin/tail -f /var/log/auth.log', '/usr/bin/su -', '/usr/bin/ls -l /etc/shadow']));
+    }
+    lookalike('everyday sudo', key, at, at + 5 * MIN);
+  }
+  /** @param {string} kind @param {string} key @param {number} from @param {number} to @param {Record<string, number>} [params] */
+  const sudoAttack = (kind, key, from, to, params = {}) =>
+    truth.push({ id: `sudo-${key.replace(' ', '-')}`, kind, primary: 'sudo-abuse', accept: ['new-source', 'new-key', 'unusual-hour', 'possible-breach', 'brute-force'], key, from: wall(from), to: wall(to), params });
+  if (brokenInto && brokenInto.user !== 'root' && r4.chance(0.7)) {
+    // The attacker who guessed a password looks for root, in the same session.
+    const { ip, user } = brokenInto;
+    const at = brokenInto.to + r4.int(1, 25) * MIN;
+    const step = r4.pick(['refused', 'wrong password', 'hashes']);
+    if (step === 'hashes') sudo(at, user, HASHES);
+    else sudo(at, user, '/usr/bin/su', step === 'refused' ? NOT_SUDOER : WRONG);
+    sudoAttack('sudo after a break-in', `${user} ${ip}`, at, at);
+  }
+  if (r4.chance(0.3)) {
+    // A hole in a web application: commands run as www-data, with no login at all.
+    const at = START + r4.int(0, 2) * DAY + r4.int(0, 22 * 60) * MIN;
+    const tries = r4.int(1, 3);
+    for (let k = 0; k < tries; k++) sudo(at + k * 20_000, 'www-data', r4.pick(['list', '/usr/bin/id', '/usr/bin/su']), NOT_SUDOER);
+    sudoAttack('sudo from a web shell', 'user www-data', at, at + tries * 20_000);
+  }
+  if (r4.chance(0.4)) {
+    // A stolen SSH key opens the account, but sudo wants the password.
+    const user = r4.pick(['dave', 'carol', 'deploy']);
+    const ip = `192.0.2.${r4.int(80, 99)}`;
+    const at = START + r4.int(1, 2) * DAY + r4.int(0, 22 * 60) * MIN;
+    session(ip, user, at, 'publickey', 60);
+    const rounds = r4.int(1, 5);
+    const gap = r4.int(10, 240) * 1000;
+    for (let k = 1; k <= rounds; k++) sudo(at + k * gap, user, '/usr/bin/su', WRONG);
+    sudoAttack('guessing the sudo password', `${user} ${ip}`, at, at + rounds * gap, { guesses: rounds * 3 });
   }
   portRandom = r;
 
