@@ -4,10 +4,10 @@
 
 Precision and recall of the rules that have labelled attacks to find, measured on two kinds of data:
 
-- **Synthetic corpus:** 40 seeded datasets of three days each (28,143 lines, 319 labelled attacks; half classic syslog, half RFC 3339 across the end of DST). Attack sizes are random and **deliberately straddle the default thresholds**, so recall below 100% is expected and shows where the thresholds sit. Each dataset also contains benign lookalikes: office NAT typos, roaming users, a misconfigured internal service, travelling users, new and shared SSH keys, everyday, mistyped and refused sudo commands, account administration, maintenance downtime, NTP clock steps, and DST. See [scripts/lib/corpus.js](../scripts/lib/corpus.js).
+- **Synthetic corpus:** 40 seeded datasets of three days each (34,339 lines, 361 labelled attacks; half classic syslog, half RFC 3339 across the end of DST). Attack sizes are random and **deliberately straddle the default thresholds**, so recall below 100% is expected and shows where the thresholds sit. Each dataset also contains benign lookalikes: office NAT typos, roaming users, a misconfigured internal service, travelling users, new and shared SSH keys, old passwords in scripts and phones, returning scanners, everyday, mistyped and refused sudo commands, account administration, maintenance downtime, NTP clock steps, and DST. See [scripts/lib/corpus.js](../scripts/lib/corpus.js).
 - **Docker lab:** the recorded run in [test/fixtures/lab/](../test/fixtures/lab/), written by real OpenSSH 10, sudo and rsyslog (4 labelled attacks).
 
-A finding counts as a true positive if it matches a malicious item its rule is meant or allowed to catch: the same subject (IP or IPv6 /64, user, or the log), and a span overlapping the time of the item, from 10 minutes before it to an hour after. Recall counts each item once, under the rule meant to catch it. Every other finding of these rules is a false positive. Low possible breaches and account changes are left out, as findings or as detections: the first are typos by design, the second a record of admin work. Unusual hour is a context rule with no separate ground truth here; its behaviour is covered by the sample log, the lab, and the tests.
+A finding counts as a true positive if it matches a malicious item its rule is meant or allowed to catch: the same subject (IP or IPv6 /64, user, or the log; for slow guessing at one account, also any address that took part), and a span overlapping the time of the item, from 10 minutes before it to an hour after. Recall counts each item once, under the rule meant to catch it. Every other finding of these rules is a false positive. Low possible breaches and account changes are left out, as findings or as detections: the first are typos by design, the second a record of admin work. Unusual hour is a context rule with no separate ground truth here; its behaviour is covered by the sample log, the lab, and the tests.
 
 **Read these numbers for what they are.** The synthetic data was written alongside the rules, by the same author, so it can only test the cases that were thought of. Real traffic will be messier. The value of the corpus is in the trade-offs it makes visible: which attacks fall below the thresholds, and which benign patterns trip the rules.
 
@@ -17,14 +17,17 @@ What someone watching would be told about: incidents of medium severity or highe
 
 | Settings | Alerts | False | Precision | Attacks | Alerted on |
 |---|---|---|---|---|---|
-| defaults | 197 | 24 | 88% | 319 | 222 (70%) |
-| internal networks trusted | 196 | 23 | 88% | 319 | 222 (70%) |
+| defaults | 251 | 33 | 87% | 361 | 259 (72%) |
+| internal networks trusted | 249 | 32 | 87% | 361 | 258 (71%) |
 
 False alerts by cause, defaults:
 
 - new-key (medium) on new laptop while travelling: 8
 - sudo-abuse (medium) on forgotten sudo password: 8
 - account-change (medium) on an admin giving a service account a shell: 5
+- brute-force (medium) on user who gives up: 4
+- slow-guessing (medium) on scanner that comes back: 3
+- slow-guessing (medium) on old password in a phone: 2
 - account-change (medium) on an admin setting root's password: 1
 - distributed-brute-force (medium) on misconfigured service: 1
 - new-key (high) on first key: 1
@@ -34,6 +37,9 @@ False alerts by cause, internal networks trusted:
 - new-key (medium) on new laptop while travelling: 8
 - sudo-abuse (medium) on forgotten sudo password: 8
 - account-change (medium) on an admin giving a service account a shell: 5
+- brute-force (medium) on user who gives up: 4
+- slow-guessing (medium) on scanner that comes back: 3
+- slow-guessing (medium) on old password in a phone: 2
 - account-change (medium) on an admin setting root's password: 1
 - new-key (high) on first key: 1
 
@@ -45,11 +51,12 @@ Settings: out of the box.
 
 | Rule | Attacks | Detected | Recall | Findings | False positives | Precision |
 |---|---|---|---|---|---|---|
-| brute-force | 27 | 24 | 89% | 53 | 0 | 100% |
+| brute-force | 27 | 24 | 89% | 57 | 4 | 93% |
 | password-spray | 49 | 34 | 69% | 34 | 0 | 100% |
 | distributed-brute-force | 34 | 20 | 59% | 31 | 12 | 61% |
+| slow-guessing | 42 | 34 | 81% | 155 | 63 | 59% |
 | possible-breach | 23 | 22 | 96% | 22 | 0 | 100% |
-| new-source | 51 | 48 | 94% | 140 | 47 | 66% |
+| new-source | 51 | 48 | 94% | 143 | 43 | 70% |
 | new-key | 20 | 17 | 85% | 57 | 40 | 30% |
 | sudo-abuse | 51 | 46 | 90% | 71 | 25 | 65% |
 | account-change | 38 | 29 | 76% | 36 | 7 | 81% |
@@ -57,9 +64,11 @@ Settings: out of the box.
 
 False positives by cause:
 
+- slow-guessing on scanner that comes back: 46
 - new-source on travelling user: 20
-- new-source on office NAT typos: 19
 - new-key on admin key on another account: 15
+- new-source on office NAT typos: 15
+- slow-guessing on old password in a script: 12
 - distributed-brute-force on misconfigured service: 11
 - new-key on new laptop: 11
 - log-tampering on maintenance downtime: 8
@@ -71,7 +80,10 @@ False positives by cause:
 - sudo-abuse on user without sudo rights: 6
 - account-change on an admin giving a service account a shell: 5
 - sudo-abuse on monitoring agent without its sudo rule: 5
+- brute-force on user who gives up: 4
+- slow-guessing on old password in a phone: 3
 - account-change on an admin setting root's password: 2
+- slow-guessing on old password at the usual desk: 2
 - distributed-brute-force on roaming user: 1
 
 ### Docker lab
@@ -97,11 +109,12 @@ Settings: `trustedNetworks: ["10.0.0.0/8"]`.
 
 | Rule | Attacks | Detected | Recall | Findings | False positives | Precision |
 |---|---|---|---|---|---|---|
-| brute-force | 27 | 24 | 89% | 53 | 0 | 100% |
+| brute-force | 27 | 24 | 89% | 57 | 4 | 93% |
 | password-spray | 49 | 34 | 69% | 34 | 0 | 100% |
 | distributed-brute-force | 34 | 20 | 59% | 19 | 0 | 100% |
+| slow-guessing | 42 | 34 | 81% | 138 | 49 | 64% |
 | possible-breach | 23 | 22 | 96% | 22 | 0 | 100% |
-| new-source | 51 | 48 | 94% | 121 | 28 | 77% |
+| new-source | 51 | 48 | 94% | 128 | 28 | 78% |
 | new-key | 20 | 17 | 85% | 57 | 40 | 30% |
 | sudo-abuse | 51 | 46 | 90% | 71 | 25 | 65% |
 | account-change | 38 | 29 | 76% | 36 | 7 | 81% |
@@ -109,6 +122,7 @@ Settings: `trustedNetworks: ["10.0.0.0/8"]`.
 
 False positives by cause:
 
+- slow-guessing on scanner that comes back: 46
 - new-source on travelling user: 20
 - new-key on admin key on another account: 15
 - new-key on new laptop: 11
@@ -121,6 +135,8 @@ False positives by cause:
 - sudo-abuse on user without sudo rights: 6
 - account-change on an admin giving a service account a shell: 5
 - sudo-abuse on monitoring agent without its sudo rule: 5
+- brute-force on user who gives up: 4
+- slow-guessing on old password in a phone: 3
 - account-change on an admin setting root's password: 2
 
 ### Docker lab
@@ -170,6 +186,22 @@ and by total attempts:
 | 3–4 | 2 | 0 | 0% |
 | 5–9 | 4 | 4 | 100% |
 | 10–40 | 21 | 20 | 95% |
+
+**Slow guessing**, by attempts of one source (default `minAttempts` 8, or `minUsers` 3; guesses are 10–120 minutes apart):
+
+| Attempts | Attacks | Detected | Recall |
+|---|---|---|---|
+| 3–7 | 6 | 2 | 33% |
+| 8–15 | 11 | 11 | 100% |
+| 16–24 | 11 | 11 | 100% |
+
+and at one account from 2–6 sources (default `minAttempts` 8 from `minSources` 3):
+
+| Attempts | Attacks | Detected | Recall |
+|---|---|---|---|
+| 4–7 | 4 | 0 | 0% |
+| 8–15 | 5 | 5 | 100% |
+| 16–24 | 5 | 5 | 100% |
 
 **Sudo abuse**, by wrong passwords given with a stolen key (default `minGuesses` 6; sudo asks three times per command):
 

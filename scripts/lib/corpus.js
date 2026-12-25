@@ -25,6 +25,7 @@ import { createHash } from 'node:crypto';
  * @property {string} primary  The rule meant to catch it.
  * @property {string[]} accept  Rules that are also right to fire on it.
  * @property {string} key  What matching findings are about: an IP or /64, "user <name>", "<user> <ip>", or "log".
+ * @property {string[]} [sources]  Every address that took part, if there were several.
  * @property {number} from  Wall-clock ms.
  * @property {number} to
  * @property {Record<string, number>} params  Scenario size, for sensitivity tables.
@@ -249,7 +250,7 @@ export function generateDataset(seed) {
     const from = attackStart(r.int(1, 2));
     let at = from;
     for (let t = 0; t < tries; t++) for (const u of accounts) failure(ip, u, (at += gap));
-    truth.push({ id: `spray-${ip}`, kind: 'password spray', primary: 'password-spray', accept: ['brute-force'], key: ip, from: wall(from), to: wall(at), params: { accounts: accounts.length, tries, gapMinutes: gap / MIN } });
+    truth.push({ id: `spray-${ip}`, kind: 'password spray', primary: 'password-spray', accept: ['brute-force', 'slow-guessing'], key: ip, from: wall(from), to: wall(at), params: { accounts: accounts.length, tries, gapMinutes: gap / MIN } });
   }
   for (let n = r.int(0, 2); n > 0; n--) {
     // Distributed brute force: one account, a handful of sources.
@@ -266,7 +267,7 @@ export function generateDataset(seed) {
         last = Math.max(last, at);
       }
     }
-    truth.push({ id: `distributed-${user}-${n}`, kind: 'distributed brute force', primary: 'distributed-brute-force', accept: ['brute-force'], key: `user ${user}`, from: wall(from), to: wall(last), params: { sources, attempts: sources * perSource } });
+    truth.push({ id: `distributed-${user}-${n}`, kind: 'distributed brute force', primary: 'distributed-brute-force', accept: ['brute-force', 'slow-guessing'], key: `user ${user}`, from: wall(from), to: wall(last), params: { sources, attempts: sources * perSource } });
   }
   if (r.chance(0.7)) {
     // A dictionary attack from one source, from timid to loud. Some datasets
@@ -277,7 +278,7 @@ export function generateDataset(seed) {
     const from = attackStart(r.int(0, 2));
     let at = from;
     for (let k = 0; k < attempts; k++) failure(v6 ? `${ip}${(k + 1).toString(16)}` : ip, r.chance(0.5) ? 'root' : r.pick(PROBES), (at += r.int(5, 40) * 1000));
-    truth.push({ id: `bruteforce-${ip}`, kind: v6 ? 'brute force (IPv6 rotating)' : 'brute force', primary: 'brute-force', accept: ['password-spray', 'distributed-brute-force'], key: v6 ? `${ip}/64` : ip, from: wall(from), to: wall(at), params: { attempts } });
+    truth.push({ id: `bruteforce-${ip}`, kind: v6 ? 'brute force (IPv6 rotating)' : 'brute force', primary: 'brute-force', accept: ['password-spray', 'distributed-brute-force', 'slow-guessing'], key: v6 ? `${ip}/64` : ip, from: wall(from), to: wall(at), params: { attempts } });
   }
   if (r.chance(0.6)) {
     // Stolen credentials: a clean login, from the attacker's own network.
@@ -305,7 +306,7 @@ export function generateDataset(seed) {
     const user = r2.pick(accounts);
     session(ip, user, to, 'password', 30);
     brokenInto = { ip, user, to };
-    truth.push({ id: `breakin-${ip}`, kind: 'break-in after guessing', primary: 'possible-breach', accept: ['brute-force', 'password-spray', 'distributed-brute-force', 'new-source', 'unusual-hour'], key: ip, from: wall(from), to: wall(to), params: { attempts, accounts: accounts.length, gapSeconds: gap / 1000 } });
+    truth.push({ id: `breakin-${ip}`, kind: 'break-in after guessing', primary: 'possible-breach', accept: ['brute-force', 'password-spray', 'distributed-brute-force', 'slow-guessing', 'new-source', 'unusual-hour'], key: ip, from: wall(from), to: wall(to), params: { attempts, accounts: accounts.length, gapSeconds: gap / 1000 } });
   }
 
   // SSH keys, also with their own random numbers.
@@ -531,6 +532,73 @@ export function generateDataset(seed) {
     else if (step === 'sync') openShell(when, 'dave', step);
     else setPassword(when, 'dave', step);
     accountAttack('account change with a stolen key', step, when);
+  }
+
+  // Slow guessing, with its own random numbers and networks (100.64.0.0/10).
+  const r6 = portRandom = prng(seed * 67_867_967 + 23);
+  /** Tries at the accounts in turn, `gap` minutes apart give or take a third. @param {string[]} ips @param {string[]} users @param {number} tries @param {number} gap @param {number} from */
+  const slowly = (ips, users, tries, gap, from) => {
+    let at = from;
+    for (let k = 0; k < tries; k++) {
+      if (k > 0) at += Math.round(gap * (0.67 + r6.next() * 0.66) * MIN);
+      const ip = r6.pick(ips);
+      if (!down(at)) failure(ip, users[k % users.length], at);
+    }
+    return at;
+  };
+  const anyTime = () => START + r6.int(0, 1) * DAY + r6.int(0, 20 * 60) * MIN;
+  if (r6.chance(0.3)) {
+    // A nightly job on an internal host still uses last month's password.
+    const ip = `10.0.9.${r6.int(10, 99)}`;
+    const from = anyTime();
+    lookalike('old password in a script', ip, from, slowly([ip], ['backup'], r6.int(6, 40), r6.int(15, 60), from));
+  }
+  if (r6.chance(0.3)) {
+    // A mail client at the user's desk, after a password change.
+    const user = /** @type {'bob' | 'erin'} */ (r6.pick(['bob', 'erin']));
+    const from = anyTime();
+    lookalike('old password at the usual desk', USERS[user].home, from, slowly([USERS[user].home], [user], r6.int(6, 30), r6.int(15, 60), from));
+  }
+  if (r6.chance(0.15)) {
+    // The hard one: the same on a phone, from a mobile network.
+    const ip = `100.64.1.${r6.int(1, 250)}`;
+    const from = anyTime();
+    lookalike('old password in a phone', ip, from, slowly([ip], [r6.pick(['bob', 'erin'])], r6.int(4, 20), r6.int(15, 60), from));
+  }
+  for (let n = r6.int(1, 3); n > 0; n--) {
+    // A scanner that keeps coming back, with a list of names some of which exist.
+    const ip = `100.64.2.${r6.int(1, 250)}`;
+    const names = r6.sample([...PROBES, 'root', 'backup', 'www-data', 'mail', 'news', 'games'], r6.int(4, 18));
+    const from = anyTime();
+    lookalike('scanner that comes back', ip, from, slowly([ip], names, r6.int(4, 30), r6.int(10, 60), from));
+  }
+  if (r6.chance(0.3)) {
+    // Someone who can't log in from a hotel, and gives up.
+    const ip = `100.64.3.${r6.int(1, 250)}`;
+    const from = anyTime();
+    lookalike('user who gives up', ip, from, slowly([ip], [r6.pick(['bob', 'erin'])], r6.int(2, 5), 2, from));
+  }
+  /** @param {string} key @param {string[]} ips @param {string[]} users @param {number} tries @param {'source' | 'account'} side */
+  const slowAttack = (key, ips, users, tries, side) => {
+    const gap = r6.int(15, 90);
+    const from = anyTime();
+    let to = slowly(ips, users, tries, gap, from);
+    const gotIn = r6.chance(0.3) && !down(to + gap * MIN);
+    if (gotIn) session(r6.pick(ips), r6.pick(users), to += gap * MIN, 'password', 20);
+    truth.push({ id: `slow-${key.replace(' ', '-')}`, kind: side === 'source' ? 'slow guessing by one source' : 'slow guessing at one account', primary: 'slow-guessing', accept: ['new-source', 'unusual-hour', 'possible-breach', 'distributed-brute-force', 'password-spray'], key, sources: ips, from: wall(from), to: wall(to), params: { [side === 'source' ? 'bySource' : 'atAccount']: tries, accounts: users.length, sources: ips.length, gapMinutes: gap, gotIn: Number(gotIn) } });
+  };
+  if (r6.chance(0.7)) {
+    const ip = `100.64.4.${r6.int(1, 250)}`;
+    slowAttack(ip, [ip], r6.sample(['bob', 'erin', 'backup', 'grace', 'www-data', 'root'], r6.int(1, 4)), r6.int(3, 24), 'source');
+  }
+  if (r6.chance(0.5)) {
+    const user = r6.pick(['frank', 'heidi', 'list']); // no other scenario guesses at them
+    for (let day = 0; day < 3 && user !== 'list'; day++) {
+      const at = START + day * DAY + r6.int(0, 8 * 60) * MIN;
+      if (!down(at)) session('10.0.2.1', user, at, 'password', 30);
+    }
+    const ips = Array.from({ length: r6.int(2, 6) }, (_, i) => `100.64.${10 + i}.${r6.int(1, 250)}`);
+    slowAttack(`user ${user}`, ips, [user], r6.int(4, 24), 'account');
   }
   portRandom = r;
 
