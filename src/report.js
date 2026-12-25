@@ -27,6 +27,7 @@ export const LABELS = {
   'account-change': 'account change',
   'password-spray': 'password spray',
   'distributed-brute-force': 'distributed',
+  'slow-guessing': 'slow guessing',
   'new-source': 'new source',
   'new-key': 'new key',
   'sudo-abuse': 'sudo abuse',
@@ -158,12 +159,15 @@ function ruleSummary(options) {
     `  unusual hour     a login between ${pad2(from)}:00 and ${pad2((to + 23) % 24)}:59`,
     `  account change   a new, deleted or changed user, or one added to ${options.adminGroups.join('/')}; high if made from an IP that broke in`,
   ];
-  const { spray, distributed, newSource, newKey, sudoAbuse, tampering } = options;
+  const { spray, distributed, slowGuessing, newSource, newKey, sudoAbuse, tampering } = options;
   if (spray.enabled) {
     lines.push(`  password spray   ${spray.minUsers}+ real accounts from one source within ${duration(spray.windowMs)}, at most ${spray.maxAttemptsPerUser} tries each`);
   }
   if (distributed.enabled) {
     lines.push(`  distributed      one account guessed from ${distributed.minSources}+ sources (${distributed.minAttempts}+ failures) within ${duration(distributed.windowMs)}`);
+  }
+  if (slowGuessing.enabled) {
+    lines.push(`  slow guessing    ${slowGuessing.minAttempts}+ failures by one source or at one account (from ${slowGuessing.minSources}+ sources), or ${slowGuessing.minUsers}+ real accounts tried, within ${duration(slowGuessing.windowMs)}`);
   }
   if (newSource.enabled) {
     lines.push(`  new source       a login from a network the user hasn't logged in from before (after ${duration(newSource.learningMs)} of learning)`);
@@ -244,6 +248,27 @@ export function describe(f) {
         f.loggedIn
           ? `then ${f.user} logged in from ${f.loggedIn.ip} (${f.loggedIn.method}) at ${stamp(f.loggedIn.time)}`
           : 'no login from any of them',
+      ];
+    }
+    case 'slow-guessing': {
+      const failures = plural(f.attempts, 'failed login');
+      const took = duration(f.until - f.time);
+      if (f.kind === 'account') {
+        return [
+          `${f.user}: ${failures} from ${plural(f.sourceCount, 'source')} over ${took}`,
+          firstFive(f.sources.map((s) => `${s.ip} (${s.attempts})`), f.sourceCount),
+          f.loggedIn
+            ? `then ${f.user} logged in from ${f.loggedIn.ip} (${f.loggedIn.method}) at ${stamp(f.loggedIn.time)}`
+            : 'no login from any of them',
+        ];
+      }
+      const invalid = f.invalidUsers > 0 ? ` and ${num(f.invalidUsers)} that ${f.invalidUsers === 1 ? 'doesn\'t' : 'don\'t'} exist` : '';
+      return [
+        `${failures} over ${took}, too slow for a brute force`,
+        `${plural(f.users.length, 'username')}${invalid}: ${firstFive(f.users.map(tally), f.users.length)}`,
+        f.loggedIn
+          ? `then logged in as ${f.loggedIn.user} (${f.loggedIn.method}) at ${stamp(f.loggedIn.time)}`
+          : 'never logged in',
       ];
     }
     case 'new-source':

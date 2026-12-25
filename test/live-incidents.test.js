@@ -103,10 +103,11 @@ test('findings without a source are filed by what they are about', () => {
   const tracker = createIncidentTracker();
   /** @returns {any} */
   const finding = (rule, user) => ({ rule, severity: 'medium', ip: null, time: T0, until: T0, user, loggedIn: null });
-  const opened = [finding('distributed-brute-force', 'root'), finding('distributed-brute-force', 'admin'), finding('log-tampering'), finding('account-change', 'eve')]
+  const opened = [finding('distributed-brute-force', 'root'), finding('distributed-brute-force', 'admin'), finding('slow-guessing', 'bob'), finding('log-tampering'), finding('account-change', 'eve')]
     .flatMap((f) => tracker.onFinding(f, true).map((e) => [e.type, e.incident.subject, e.incident.id]));
   assert.deepEqual(opened, [
     ['opened', 'user root', 'subject user root #1'], ['opened', 'user admin', 'subject user admin #1'],
+    ['opened', 'user bob', 'subject user bob #1'],
     ['opened', 'the log itself', 'subject the log itself #1'], ['opened', null, 'subject null #1'],
   ]);
   assert.deepEqual(tracker.onFinding(finding('distributed-brute-force', 'root'), true).map((e) => [e.type, e.incident.findings.length]), [['updated', 2]]);

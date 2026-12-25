@@ -28,7 +28,7 @@ export const TECHNIQUES = /** @type {const} */ ({
 
 /** @typedef {keyof typeof TECHNIQUES} TechniqueId */
 
-/** @type {Record<Exclude<Finding['rule'], 'account-change' | 'sudo-abuse'>, TechniqueId[]>} */
+/** @type {Record<Exclude<Finding['rule'], 'account-change' | 'sudo-abuse' | 'slow-guessing'>, TechniqueId[]>} */
 const BY_RULE = {
   'brute-force': ['T1110.001'],
   // Guessing, then a login with an account that works.
@@ -62,6 +62,9 @@ export function techniquesFor(finding) {
     ids = ['T1548.003'];
     if (finding.kind === 'wrong-password') ids.push('T1110.001');
     for (const [risk, id] of BY_RISK) if (finding.risks.includes(risk)) ids.push(id);
+  } else if (finding.rule === 'slow-guessing') {
+    // One or two accounts are guessed at; more are sprayed.
+    ids = [finding.users.length > 2 ? 'T1110.003' : 'T1110.001'];
   } else {
     // `rule` comes back from stored JSON too: own keys only, so `constructor`
     // or `toString` can't pull in an inherited property.

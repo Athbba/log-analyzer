@@ -13,6 +13,7 @@
       "test/detectors.test.js",
       "test/known-networks.test.js",
       "test/new-key.test.js",
+      "test/slow-guessing.test.js",
       "test/sudo-abuse.test.js",
       "test/ssh-sessions.test.js",
       "test/account-change.test.js",

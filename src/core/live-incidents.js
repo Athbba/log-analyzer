@@ -45,7 +45,7 @@ const rank = (s) => SEVERITIES.indexOf(s);
 
 /** @param {Finding} f */
 function subjectOf(f) {
-  if (f.rule === 'distributed-brute-force') return `user ${f.user}`;
+  if (f.rule === 'distributed-brute-force' || f.rule === 'slow-guessing') return `user ${f.user}`;
   if (f.rule === 'log-tampering') return 'the log itself';
   return null;
 }

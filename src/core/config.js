@@ -158,6 +158,14 @@ const SPEC = {
     countInvalidUsers: [bool, 'distributed.countInvalidUsers'],
     ignoreUsers: [strings(/^\S+$/, 'usernames'), 'distributed.ignoreUsers'],
   },
+  slowGuessing: {
+    enabled: [bool, 'slowGuessing.enabled'],
+    minAttempts: [int(2), 'slowGuessing.minAttempts'],
+    minUsers: [int(2), 'slowGuessing.minUsers'],
+    minSources: [int(2), 'slowGuessing.minSources'],
+    window: [duration, 'slowGuessing.windowMs'],
+    ignoreUsers: [strings(/^\S+$/, 'usernames'), 'slowGuessing.ignoreUsers'],
+  },
   newSource: {
     enabled: [bool, 'newSource.enabled'],
     learning: [duration, 'newSource.learningMs'],
@@ -283,6 +291,10 @@ export function toConfig(o, shell = SHELL_DEFAULTS) {
       enabled: o.distributed.enabled, minSources: o.distributed.minSources, minAttempts: o.distributed.minAttempts,
       window: formatDuration(o.distributed.windowMs), countInvalidUsers: o.distributed.countInvalidUsers,
       ignoreUsers: o.distributed.ignoreUsers,
+    },
+    slowGuessing: {
+      enabled: o.slowGuessing.enabled, minAttempts: o.slowGuessing.minAttempts, minUsers: o.slowGuessing.minUsers,
+      minSources: o.slowGuessing.minSources, window: formatDuration(o.slowGuessing.windowMs), ignoreUsers: o.slowGuessing.ignoreUsers,
     },
     newSource: {
       enabled: o.newSource.enabled, learning: formatDuration(o.newSource.learningMs),

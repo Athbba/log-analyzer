@@ -25,6 +25,7 @@ const SAMPLES = {
   'unusual-hour': { ...base, rule: 'unusual-hour' },
   'password-spray': { ...base, rule: 'password-spray' },
   'distributed-brute-force': { ...base, ip: null, rule: 'distributed-brute-force' },
+  'slow-guessing': { ...base, rule: 'slow-guessing', users: [{}] },
   'new-source': { ...base, rule: 'new-source' },
   'new-key': { ...base, rule: 'new-key' },
   'sudo-abuse': { ...base, rule: 'sudo-abuse', kind: 'not-allowed', risks: [] },
@@ -41,6 +42,9 @@ test('each rule maps to the ATT&CK techniques it detects', () => {
   assert.deepEqual(ids(SAMPLES['unusual-hour']), ['T1078.003']);
   assert.deepEqual(ids(SAMPLES['password-spray']), ['T1110.003']);
   assert.deepEqual(ids(SAMPLES['distributed-brute-force']), ['T1110.001']);
+  assert.deepEqual(ids(SAMPLES['slow-guessing']), ['T1110.001']);
+  assert.deepEqual(ids({ ...SAMPLES['slow-guessing'], users: [{}, {}] }), ['T1110.001']);
+  assert.deepEqual(ids({ ...SAMPLES['slow-guessing'], users: [{}, {}, {}] }), ['T1110.003'], 'many accounts are a spray');
   assert.deepEqual(ids(SAMPLES['new-source']), ['T1078.003', 'T1021.004']);
   assert.deepEqual(ids(SAMPLES['new-key']), ['T1098.004', 'T1078.003']);
   assert.deepEqual(ids(SAMPLES['log-tampering']), ['T1685.006']);

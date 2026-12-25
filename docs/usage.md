@@ -201,6 +201,7 @@ Rules:
   account change   a new, deleted or changed user, or one added to sudo/wheel/admin; high if made from an IP that broke in
   password spray   6+ real accounts from one source within 1h, at most 2 tries each
   distributed      one account guessed from 4+ sources (8+ failures) within 1h
+  slow guessing    8+ failures by one source or at one account (from 3+ sources), or 3+ real accounts tried, within 24h
   new source       a login from a network the user hasn't logged in from before (after 24h of learning)
   new key          a login with an SSH key the user hasn't used before (after 24h of learning)
   sudo abuse       6+ wrong sudo passwords, a command sudo refused, or a risky one; worse after a suspicious login

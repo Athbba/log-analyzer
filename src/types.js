@@ -113,6 +113,17 @@
  */
 
 /**
+ * Slow guessing: too few guesses, or too far apart, for the rules above.
+ * @typedef {object} SlowGuessingOptions
+ * @property {boolean} enabled
+ * @property {number} minAttempts  Failures by one source, or at one account, that are reported…
+ * @property {number} minUsers  …or this many accounts one source tried, root aside.
+ * @property {number} minSources  An account must also have been tried from this many sources.
+ * @property {number} windowMs  All of it within this window.
+ * @property {string[]} ignoreUsers  Accounts not to watch.
+ */
+
+/**
  * First login from a new source network for a user.
  * @typedef {object} NewSourceOptions
  * @property {boolean} enabled
@@ -152,7 +163,7 @@
 /**
  * Settings beyond the original five.
  * @typedef {object} ExtendedOptions
- * @property {string[]} trustedNetworks  CIDRs never counted by spray, distributed and new-source rules.
+ * @property {string[]} trustedNetworks  CIDRs never counted by the spray, distributed, slow-guessing and new-source rules.
  * @property {number} ipv6Prefix  IPv6 attempts are counted per prefix of this length (128 = exact address).
  * @property {boolean} ignoreKeyLoginsAfterOthersFailures  A key login after a few failures for
  *   other usernames from the same IP (a shared office IP) is not a possible breach.
@@ -160,6 +171,7 @@
  *   and don't count towards a brute force, or a possible breach by the next user, at that IP (0 = always count).
  * @property {SprayOptions} spray
  * @property {DistributedOptions} distributed
+ * @property {SlowGuessingOptions} slowGuessing
  * @property {NewSourceOptions} newSource
  * @property {NewKeyOptions} newKey
  * @property {SudoAbuseOptions} sudoAbuse
@@ -170,8 +182,8 @@
 
 /**
  * What callers may pass: any subset, nested settings included.
- * @typedef {Partial<Options> & Partial<Omit<ExtendedOptions, 'spray' | 'distributed' | 'newSource' | 'newKey' | 'sudoAbuse' | 'tampering'>> & {
- *   limits?: Partial<Limits>, spray?: Partial<SprayOptions>, distributed?: Partial<DistributedOptions>,
+ * @typedef {Partial<Options> & Partial<Omit<ExtendedOptions, 'spray' | 'distributed' | 'slowGuessing' | 'newSource' | 'newKey' | 'sudoAbuse' | 'tampering'>> & {
+ *   limits?: Partial<Limits>, spray?: Partial<SprayOptions>, distributed?: Partial<DistributedOptions>, slowGuessing?: Partial<SlowGuessingOptions>,
  *   newSource?: Partial<NewSourceOptions>, newKey?: Partial<NewKeyOptions>, sudoAbuse?: Partial<SudoAbuseOptions>, tampering?: Partial<TamperingOptions>,
  * }} AnalyzerOptions
  */
@@ -265,6 +277,24 @@
  */
 
 /**
+ * Guessing by one source (`kind` 'source': `ip` is set, `user` is null) or at
+ * one account (`kind` 'account': the other way round).
+ * @typedef {object} SlowGuessingFields
+ * @property {'slow-guessing'} rule
+ * @property {Severity} severity
+ * @property {number} time
+ * @property {number} until
+ * @property {number} attempts  At accounts that exist.
+ * @property {UserTally[]} users  Accounts tried, most often first.
+ * @property {number} invalidUsers  Usernames tried that don't exist.
+ * @property {number} sourceCount
+ * @property {{ ip: string, attempts: number }[]} sources  Most active first.
+ * @property {{ time: number, user: string, ip: string, method: string } | null} loggedIn
+ */
+
+/** @typedef {SlowGuessingFields & ({ kind: 'source', ip: string, user: null } | { kind: 'account', ip: null, user: string })} SlowGuessingFinding */
+
+/**
  * @typedef {object} NewSourceFinding
  * @property {'new-source'} rule
  * @property {Severity} severity
@@ -325,7 +355,7 @@
  */
 
 /** @typedef {BruteForceFinding | PossibleBreachFinding | UnusualHourFinding | AccountChangeFinding
- *   | PasswordSprayFinding | DistributedBruteForceFinding | NewSourceFinding | NewKeyFinding | SudoAbuseFinding | LogTamperingFinding} Finding */
+ *   | PasswordSprayFinding | DistributedBruteForceFinding | SlowGuessingFinding | NewSourceFinding | NewKeyFinding | SudoAbuseFinding | LogTamperingFinding} Finding */
 
 /**
  * Metadata for every recognized line, for rules that look at the log itself
