@@ -150,7 +150,11 @@ having looked, or having missed the attack.
 - [x] `slow-guessing` rule: one source or one account over a day, low unless aimed at accounts in use, high after a login ([ADR-0029](docs/adr/0029-slow-guessing.md)). *Check: positive tests and lookalikes; caps; 94% of mutants caught in the new file; browser review of its findings.*
 - [x] Slow attacks, and old passwords and returning scanners, in the labelled corpus. *Check: `npm run eval`; 259 instead of 229 attacks alerted on, 33 instead of 28 false alerts, none of the earlier ones lost.*
 
+## A page per address (`claude/attacker-page-*`)
+
+- [x] `/source?ip=…`: everything a run holds about one address, linked from incidents and the search ([ADR-0030](docs/adr/0030-a-page-per-address.md)). *Check: tests of the counts, caps, IPv6, removed lines and hostile addresses; browser review on desktop and mobile in both themes; 2 ms for a small address and 1 s for one with 500,000 attempts.*
+
 ## Deferred
 
-- [ ] Dashboard sorting, pagination past the caps, exports, a per-source page, run comparison, a manual theme switch. *Check: each its own tested change.*
+- [ ] Dashboard sorting, pagination past the caps, exports, run comparison, a manual theme switch. *Check: each its own tested change.*
 - [x] Dashboard time filter (SPEC M5: "filters by … time"). Landed with the carbon redesign: a brush and validated from/to fields ([ADR-0018](docs/adr/0018-dashboard-interactions.md)). *Check: a from/to filter on the incident list, with tests for bounds and bad input.*
