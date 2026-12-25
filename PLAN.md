@@ -137,6 +137,14 @@ having looked, or having missed the attack.
 - [x] A lab scenario with a real sudo. *Check: `lab-e2e` in CI.*
 - [ ] Record that scenario in the committed fixture. *Check: `npm run lab:fixture`, then remove `inFixture` from the labels.*
 
+## More account changes (`claude/account-changes-*`)
+
+- [x] The parser reads deleted users, and changed passwords, UIDs and shells. *Check: every message, with lookalikes; wording compared in shadow 4.5, 4.13, 4.17 and 4.20.*
+- [x] `account-change` reports them ([ADR-0028](docs/adr/0028-more-account-changes.md)). *Check: tests of each severity, own changes, and break-ins found before and after; the original behaviour still equals the frozen rules; browser review of the findings.*
+- [x] Account attacks and admin work in the labelled corpus. *Check: `npm run eval`; 29 of 38 found, the other 9 low by design or wiped from the log.*
+- [x] A lab scenario with the real tools. *Check: `lab-e2e` in CI.*
+- [ ] Record that scenario in the committed fixture, with the sudo one. *Check: `npm run lab:fixture`, then remove `inFixture` from the labels.*
+
 ## Deferred
 
 - [ ] Dashboard sorting, pagination past the caps, exports, a per-source page, run comparison, a manual theme switch. *Check: each its own tested change.*

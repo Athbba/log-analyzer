@@ -6,7 +6,7 @@ Back to the [README](../README.md). Each rule's tuning and false positives are i
 
 ## Measured quality
 
-On a labelled corpus of 40 synthetic three-day logs (254 attacks, many deliberately below the thresholds, plus benign lookalikes) and on the Docker-lab recording, with default settings ([full results](evaluation.md), regenerated and checked by CI):
+On a labelled corpus of 40 synthetic three-day logs (319 attacks, many deliberately below the thresholds, plus benign lookalikes) and on the Docker-lab recording, with default settings ([full results](evaluation.md), regenerated and checked by CI):
 
 | Rule | Recall | Precision | Where it misses / what trips it |
 |---|---|---|---|
@@ -14,14 +14,15 @@ On a labelled corpus of 40 synthetic three-day logs (254 attacks, many deliberat
 | Password spray | 69% | 100% | misses sprays of 3–5 accounts (below the default of 6) |
 | Distributed brute force | 59% | 61% | misses 2–3 sources; trips on a misconfigured internal service, mostly at low severity (100% precision once internal networks are trusted) |
 | Possible breach (high) | 96% | 100% | misses a break-in whose lines were wiped |
-| New source | 100% | 59% | trips on travel and on the first users through an office NAT; inherent, hence never high, and low in all of these cases |
+| New source | 94% | 66% | trips on travel and on the first users through an office NAT; inherent, hence never high, and low in all of these cases |
 | New key | 85% | 30% | misses accounts that never logged in before; trips on new laptops and shared admin keys, at low severity unless the network is new too |
 | Sudo abuse | 90% | 65% | misses one refused command from a stolen key; trips on forgotten passwords, and at low severity on users and agents without sudo rights |
+| Account change (medium or high) | 76% | 81% | misses a colleague's password reset with a stolen key (low), and lines wiped from the log; trips on an admin opening a service account or setting root's password |
 | Log tampering | 96% | 76% | misses holes shorter than 2 hours; trips on maintenance downtime |
 
-Someone alerted on medium and high incidents, as with `--discord`, gets 172 alerts for these 40 logs, 18 of them false. Nine of those are from the new-key rule, eight of them a new laptop first used while travelling, which looks the same in the log as a planted key ([ADR-0026](adr/0026-new-ssh-keys.md)). Another eight are someone who forgot their sudo password, which looks the same as someone guessing it ([ADR-0027](adr/0027-sudo-abuse.md)). [ADR-0022](adr/0022-fewer-false-alerts.md) has how the other rules got from 34 false alerts to 1.
+Someone alerted on medium and high incidents, as with `--discord`, gets 197 alerts for these 40 logs, 24 of them false. Nine of those are from the new-key rule, eight of them a new laptop first used while travelling, which looks the same in the log as a planted key ([ADR-0026](adr/0026-new-ssh-keys.md)). Another eight are someone who forgot their sudo password, which looks the same as someone guessing it ([ADR-0027](adr/0027-sudo-abuse.md)), and six are an admin opening an account that was closed ([ADR-0028](adr/0028-more-account-changes.md)). [ADR-0022](adr/0022-fewer-false-alerts.md) has how the other rules got from 34 false alerts to 1.
 
-On the lab recording every labelled attack is caught with no false positives. The corpus was written by the same person as the rules, so it can only contain cases that were thought of: these numbers show where the thresholds sit, not how the tool will do on real traffic.
+On the lab recording every labelled attack is caught, with one false positive: an admin giving a new colleague sudo. The corpus was written by the same person as the rules, so it can only contain cases that were thought of: these numbers show where the thresholds sit, not how the tool will do on real traffic.
 
 ## Notes on the original four rules
 
@@ -43,13 +44,15 @@ Successful SSH logins from 01:00 to 04:59, by the server's own clock. Times are 
 
 ### Account change
 
-This rule watches the lines written by the standard account tools: `useradd` (a new user, plus any groups given with `-G`), `usermod -aG` and `gpasswd -a`. `adduser` is covered through the `useradd` and `gpasswd` calls it makes. It reports:
+This rule watches the lines written by the standard account tools: `useradd` (a new user, plus any groups given with `-G`), `usermod -aG` and `gpasswd -a`. `adduser` is covered through the `useradd` and `gpasswd` calls it makes. The original rule reports:
 
 - **a new user**: low;
 - **a user added to an admin group** (`sudo`, `wheel`, `admin`), **or a new user with UID 0**, which is a second root account: medium;
 - **either of the above made from an IP that had already broken in**: high.
 
 Being added to any other group, such as `docker`, is ignored. You can change the list of admin groups with `--admin-groups`.
+
+It has since learned deleted users, and changed passwords, UIDs and login shells ([ADR-0028](adr/0028-more-account-changes.md)); [detections.md](detections.md#account-change) has the full list.
 
 ## How the account-change rule finds the source IP
 
@@ -66,8 +69,8 @@ To tell whether the change followed a break-in, the rule has to work out the sou
 
 2. **Find who ran it.** The rule looks back for the most recent `sudo` line that:
    - is at most one minute earlier (`adduser` asks questions, so it allows time for typing),
-   - runs one of `useradd`, `adduser`, `usermod` or `gpasswd`, and
-   - names the same target user in its arguments.
+   - runs one of the account tools (`useradd`, `adduser`, `usermod`, `gpasswd`, `userdel`, `deluser`, `passwd`, `chsh`), and
+   - names the same target user in its arguments. (`passwd` alone is about root, and `chpasswd` reads the names from its input.)
 
    sudo logs the user who invoked it, so that gives the person:
    ```text
@@ -175,6 +178,7 @@ More than 260 tests using Node's built-in `node:test`. Run them with `npm test`.
 - `test/follow.test.js`: the follower on real files: partial lines, rotation by rename, copytruncate, truncation, a file that disappears.
 - `test/new-key.test.js`: SSH keys new for a user: severity by network and by earlier break-ins, shared keys, learning, limits, restarts, and a planted key from raw log lines to stored evidence.
 - `test/ssh-sessions.test.js`: which SSH sessions are open at a moment, including those whose end is never logged.
+- `test/account-change.test.js`: deleted users, passwords, UIDs and login shells: what each tool writes, what is people's own business, and what follows a break-in.
 - `test/sudo-abuse.test.js`: wrong passwords, refused and risky commands, everyday commands that are neither, the session's login, limits, and the report's wording.
 - `test/live-incidents.test.js`, `test/live.test.js`: incident events (one opened, one escalated), shutdown, truncation as tampering, the CLI with `--follow --json` and SIGTERM, `--discord` with the URL from `.env`, and a 100,000-line soak run with state bounded.
 - `test/resume.test.js`: restarting with `--state`: missed lines, attacks that span the restart, rotated, copied, gzipped and truncated logs, and SIGTERM and SIGKILL through the CLI.

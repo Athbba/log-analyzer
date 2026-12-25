@@ -17,6 +17,10 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
   and commands that read password hashes, stop the logging or destroy logs.
   Medium in a session that began with a suspicious login, high in one that broke
   in ([ADR-0027](docs/adr/0027-sudo-abuse.md)).
+- `account-change` also reports deleted users, and changed passwords, UIDs and
+  login shells. Medium for UID 0, root's password and a shell for an account that
+  had none, high after a break-in; people's own password changes are left out
+  ([ADR-0028](docs/adr/0028-more-account-changes.md)).
 - `--state <file>`: live mode survives a restart. It analyzes what was logged
   while it was down, through rotation, continues attacks in progress without
   reporting them twice, and keeps the networks it learned

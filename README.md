@@ -48,7 +48,7 @@ HIGH    198.51.100.23
 | New source | a login from a network the user never used | T1078.003, T1021.004 |
 | New key | a login with an SSH key the user never used, worst after a break-in | T1098.004, T1078.003 |
 | Unusual hour | a login in the middle of the night | T1078.003 |
-| Account change | a new user, or a user given admin rights | T1136.001, T1098.007 |
+| Account change | a new or deleted user, new admin rights, a changed password, UID or login shell | T1136.001, T1098.007, T1098, T1531 |
 | Sudo abuse | guessing the sudo password, trying forbidden commands, reading password hashes, wiping logs | T1548.003, T1110.001, T1003.008, T1685, T1685.006 |
 | Log tampering | lines deleted from or added to the log | T1685.006 |
 
