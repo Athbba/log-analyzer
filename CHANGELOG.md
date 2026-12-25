@@ -51,6 +51,11 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
 
 ### Changed
 
+- Dashboard: redesigned for investigating incidents, in light and dark. Drag on
+  the timeline or enter dates to filter by time, see a summary of each incident's
+  rules, users and techniques, and copy its log lines. It now uses one small
+  local script, and still works with scripts blocked
+  ([ADR-0018](docs/adr/0018-dashboard-interactions.md)).
 - Fewer false alerts, 1 instead of 34 on the labelled corpus, with the same
   attacks alerted on ([ADR-0022](docs/adr/0022-fewer-false-alerts.md)):
   - Colleagues behind one address who mistype once or twice and then log in no
@@ -91,6 +96,15 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
   seen, which grew without limit in a flood of addresses. It keeps 10,000, and
   incident ids are still never reused within a run
   ([ADR-0020](docs/adr/0020-live-incident-ids.md)).
+- Discord alerts showed all their lines as one, with the line breaks escaped. The
+  lines now break, and a newline forged inside a log field is still escaped.
+- A password spray or distributed brute force with more accounts or sources than
+  the limits allow now says that some were left out, instead of stopping the
+  count without a warning.
+
+### Removed
+
+- The MIT `LICENSE` file and the license field in `package.json`.
 
 ## [1.0.1] - 2026-10-17
 
