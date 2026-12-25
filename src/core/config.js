@@ -171,6 +171,12 @@ const SPEC = {
     learning: [duration, 'newKey.learningMs'],
     remember: [duration, 'newKey.rememberMs'],
   },
+  sudoAbuse: {
+    enabled: [bool, 'sudoAbuse.enabled'],
+    wrongPasswords: [int(1), 'sudoAbuse.wrongPasswords'],
+    window: [duration, 'sudoAbuse.windowMs'],
+    ignoreUsers: [strings(/^\S+$/, 'usernames'), 'sudoAbuse.ignoreUsers'],
+  },
   logTampering: {
     enabled: [bool, 'tampering.enabled'],
     maxGap: [duration, 'tampering.maxGapMs'],
@@ -284,6 +290,10 @@ export function toConfig(o, shell = SHELL_DEFAULTS) {
       sharedNetworkUsers: o.newSource.sharedNetworkUsers,
     },
     newKey: { enabled: o.newKey.enabled, learning: formatDuration(o.newKey.learningMs), remember: formatDuration(o.newKey.rememberMs) },
+    sudoAbuse: {
+      enabled: o.sudoAbuse.enabled, wrongPasswords: o.sudoAbuse.wrongPasswords,
+      window: formatDuration(o.sudoAbuse.windowMs), ignoreUsers: o.sudoAbuse.ignoreUsers,
+    },
     logTampering: {
       enabled: o.tampering.enabled, maxGap: formatDuration(o.tampering.maxGapMs),
       maxBackwards: formatDuration(o.tampering.maxBackwardsMs), allowDstJumps: o.tampering.allowDstJumps,

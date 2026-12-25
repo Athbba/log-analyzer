@@ -47,6 +47,12 @@
     "learning": "1d",
     "remember": "90d"
   },
+  "sudoAbuse": {
+    "enabled": true,
+    "wrongPasswords": 6,
+    "window": "10m",
+    "ignoreUsers": []
+  },
   "logTampering": {
     "enabled": true,
     "maxGap": "2h",

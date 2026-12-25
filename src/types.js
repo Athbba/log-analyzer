@@ -128,6 +128,15 @@
  */
 
 /**
+ * Wrong passwords, refused commands and risky commands through sudo.
+ * @typedef {object} SudoAbuseOptions
+ * @property {boolean} enabled
+ * @property {number} wrongPasswords  Wrong sudo passwords by one user that are reported…
+ * @property {number} windowMs  …each within this long of the one before.
+ * @property {string[]} ignoreUsers  Accounts not to watch (e.g. a monitoring agent that lacks its sudo rule).
+ */
+
+/**
  * Log tampering: gaps, time going backwards, truncation, NUL bytes.
  * @typedef {object} TamperingOptions
  * @property {boolean} enabled
@@ -149,6 +158,7 @@
  * @property {DistributedOptions} distributed
  * @property {NewSourceOptions} newSource
  * @property {NewKeyOptions} newKey
+ * @property {SudoAbuseOptions} sudoAbuse
  * @property {TamperingOptions} tampering
  */
 
@@ -156,9 +166,9 @@
 
 /**
  * What callers may pass: any subset, nested settings included.
- * @typedef {Partial<Options> & Partial<Omit<ExtendedOptions, 'spray' | 'distributed' | 'newSource' | 'newKey' | 'tampering'>> & {
+ * @typedef {Partial<Options> & Partial<Omit<ExtendedOptions, 'spray' | 'distributed' | 'newSource' | 'newKey' | 'sudoAbuse' | 'tampering'>> & {
  *   limits?: Partial<Limits>, spray?: Partial<SprayOptions>, distributed?: Partial<DistributedOptions>,
- *   newSource?: Partial<NewSourceOptions>, newKey?: Partial<NewKeyOptions>, tampering?: Partial<TamperingOptions>,
+ *   newSource?: Partial<NewSourceOptions>, newKey?: Partial<NewKeyOptions>, sudoAbuse?: Partial<SudoAbuseOptions>, tampering?: Partial<TamperingOptions>,
  * }} AnalyzerOptions
  */
 
@@ -271,6 +281,27 @@
  * @property {{ time: number, ip: string } | null} afterBreach  The last break-in to the account before this login.
  */
 
+/** @typedef {'credentials' | 'logging' | 'logs'} SudoRisk  Password hashes read, logging stopped, logs removed or changed. */
+
+/**
+ * @typedef {object} SudoAbuseFinding
+ * @property {'sudo-abuse'} rule
+ * @property {Severity} severity
+ * @property {'wrong-password' | 'not-allowed' | 'risky-command'} kind
+ * @property {string | null} ip  The suspicious session's IP, or the only session's, or null.
+ * @property {number} time  The first of them.
+ * @property {number} until  The last.
+ * @property {string} user  Who ran sudo.
+ * @property {string} host
+ * @property {number} count  Wrong passwords, refusals or risky commands.
+ * @property {string[]} commands  The first few different ones, long ones cut short.
+ * @property {SudoRisk[]} risks  For risky commands: why.
+ * @property {string[]} sessionIps  IPs of the user's SSH sessions open at the time, up to ten.
+ * @property {{ time: number, ip: string, rule: Finding['rule'], breach: boolean } | null} suspectLogin
+ *   The suspicious login one of those sessions began with, and the rule that reported it.
+ * @property {{ time: number, command: string } | null} ranAfter  The first command sudo ran after the wrong passwords.
+ */
+
 /**
  * @typedef {object} LogTamperingFinding
  * @property {'log-tampering'} rule
@@ -284,7 +315,7 @@
  */
 
 /** @typedef {BruteForceFinding | PossibleBreachFinding | UnusualHourFinding | AccountChangeFinding
- *   | PasswordSprayFinding | DistributedBruteForceFinding | NewSourceFinding | NewKeyFinding | LogTamperingFinding} Finding */
+ *   | PasswordSprayFinding | DistributedBruteForceFinding | NewSourceFinding | NewKeyFinding | SudoAbuseFinding | LogTamperingFinding} Finding */
 
 /**
  * Metadata for every recognized line, for rules that look at the log itself

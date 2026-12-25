@@ -46,6 +46,7 @@ const EXTENDED_DEFAULTS = {
   distributed: { enabled: true, minSources: 4, minAttempts: 8, windowMs: HOUR, countInvalidUsers: false, ignoreUsers: [] },
   newSource: { enabled: true, learningMs: DAY, prefixV4: 24, prefixV6: 64, rememberMs: 90 * DAY, sharedNetworkUsers: 2 },
   newKey: { enabled: true, learningMs: DAY, rememberMs: 90 * DAY },
+  sudoAbuse: { enabled: true, wrongPasswords: 6, windowMs: 10 * MINUTE, ignoreUsers: [] }, // sudo asks three times, so two failed commands
   tampering: { enabled: true, maxGapMs: 2 * HOUR, maxBackwardsMs: 5 * MINUTE, allowDstJumps: true },
 };
 
@@ -60,7 +61,7 @@ export const SEVERITIES = ['high', 'medium', 'low'];
  * @returns {ResolvedOptions}
  */
 export function resolveOptions(options = {}) {
-  const { limits = {}, spray = {}, distributed = {}, newSource = {}, newKey = {}, tampering = {}, ...rest } = options;
+  const { limits = {}, spray = {}, distributed = {}, newSource = {}, newKey = {}, sudoAbuse = {}, tampering = {}, ...rest } = options;
   return {
     ...DEFAULTS,
     ...EXTENDED_DEFAULTS,
@@ -69,6 +70,7 @@ export function resolveOptions(options = {}) {
     distributed: { ...EXTENDED_DEFAULTS.distributed, ...definedOnly(distributed) },
     newSource: { ...EXTENDED_DEFAULTS.newSource, ...definedOnly(newSource) },
     newKey: { ...EXTENDED_DEFAULTS.newKey, ...definedOnly(newKey) },
+    sudoAbuse: { ...EXTENDED_DEFAULTS.sudoAbuse, ...definedOnly(sudoAbuse) },
     tampering: { ...EXTENDED_DEFAULTS.tampering, ...definedOnly(tampering) },
     limits: { ...DEFAULT_LIMITS, ...definedOnly(limits) },
   };

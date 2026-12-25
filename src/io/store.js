@@ -364,6 +364,12 @@ function evidenceSource(f) {
     case 'account-change':
       return on("((e.type = 'account' AND e.user = ?) OR (e.type = 'sudo' AND e.command LIKE ? ESCAPE '!')) AND e.time BETWEEN ? AND ?",
         f.user, `%${f.user.replace(/[!%_]/g, (c) => `!${c}`)}%`, f.time - 60_000, f.time + 60_000);
+    case 'sudo-abuse':
+      if (f.kind === 'risky-command') {
+        return on("e.type = 'sudo' AND e.user = ? AND e.host = ? AND e.time BETWEEN ? AND ?", f.user, f.host, f.time, f.until);
+      }
+      return on(`e.user = ? AND e.host = ? AND ((e.type = 'sudo-refused' AND e.action = ? AND e.time BETWEEN ? AND ?)
+        OR (e.type = 'sudo' AND e.time = ?))`, f.user, f.host, f.kind, f.time, f.until, f.ranAfter?.time ?? null);
     case 'log-tampering':
       return { from: 'lines l', where: 'l.run = ? AND l.line BETWEEN ? AND ?', params: [f.line - 1, f.line] };
   }

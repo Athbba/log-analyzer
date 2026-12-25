@@ -10,7 +10,7 @@ import { evidence, evidenceCount } from '../io/store.js';
 export const SEVERITIES = ['high', 'medium', 'low'];
 export const RULES = [
   'brute-force', 'password-spray', 'distributed-brute-force', 'possible-breach',
-  'new-source', 'new-key', 'unusual-hour', 'account-change', 'log-tampering',
+  'new-source', 'new-key', 'unusual-hour', 'account-change', 'sudo-abuse', 'log-tampering',
 ];
 
 /**
@@ -119,18 +119,20 @@ export const EVIDENCE_COUNT_CAP = 10_000;
  * @param {number} [maxUsers]
  */
 export function incidentSummary(db, id, maxUsers = 20) {
-  // Account changes map to techniques by what changed, so those two facts come
-  // along; every other rule maps by name alone. At most a few dozen rows.
-  const kinds = /** @type {{ rule: string, created: number | null, privileged: number | null }[]} */ (db.prepare(
+  // Account changes and sudo abuse map to techniques by what happened, so those
+  // facts come along; every other rule maps by name alone. At most a few dozen rows.
+  const kinds = /** @type {{ rule: string, created: number | null, privileged: number | null, kind: string | null, risks: string | null }[]} */ (db.prepare(
     `SELECT DISTINCT rule,
        CASE WHEN rule = 'account-change' THEN json_extract(data, '$.created') END AS created,
-       CASE WHEN rule = 'account-change' THEN json_array_length(data, '$.privilegedGroups') > 0 END AS privileged
+       CASE WHEN rule = 'account-change' THEN json_array_length(data, '$.privilegedGroups') > 0 END AS privileged,
+       CASE WHEN rule = 'sudo-abuse' THEN json_extract(data, '$.kind') END AS kind,
+       CASE WHEN rule = 'sudo-abuse' THEN json_extract(data, '$.risks') END AS risks
      FROM findings WHERE incident = ?`).all(id));
   const rules = RULES.filter((r) => kinds.some((k) => k.rule === r));
   /** @type {Map<string, { id: string, name: string }>} */
   const techniques = new Map();
   for (const k of kinds) {
-    const finding = /** @type {Finding} */ (/** @type {unknown} */ ({ rule: k.rule, created: Boolean(k.created), privilegedGroups: k.privileged ? [''] : [] }));
+    const finding = /** @type {Finding} */ (/** @type {unknown} */ ({ rule: k.rule, created: Boolean(k.created), privilegedGroups: k.privileged ? [''] : [], kind: k.kind, risks: JSON.parse(k.risks ?? '[]') }));
     for (const t of techniquesFor(finding)) techniques.set(t.id, t);
   }
 

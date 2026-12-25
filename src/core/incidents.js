@@ -13,19 +13,20 @@ import { sourceOf } from './net.js';
 
 export const RULE_ORDER = [
   'brute-force', 'password-spray', 'distributed-brute-force', 'possible-breach',
-  'new-source', 'new-key', 'unusual-hour', 'account-change', 'log-tampering',
+  'new-source', 'new-key', 'unusual-hour', 'account-change', 'sudo-abuse', 'log-tampering',
 ];
 
 /** @param {Severity} severity */
 const rank = (severity) => SEVERITIES.indexOf(severity);
 
 /**
- * What a finding with no source IP is about, if anything.
+ * What a finding with no source IP is about, if anything. Sudo abuse with no
+ * SSH session joins an attack on the same account.
  * @param {Finding} f
  * @returns {string | null}
  */
 function subjectOf(f) {
-  if (f.rule === 'distributed-brute-force') return `user ${f.user}`;
+  if (f.rule === 'distributed-brute-force' || f.rule === 'sudo-abuse') return `user ${f.user}`;
   if (f.rule === 'log-tampering') return 'the log itself';
   return null;
 }
