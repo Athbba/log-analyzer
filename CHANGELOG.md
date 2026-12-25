@@ -25,6 +25,10 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
   login shells. Medium for UID 0, root's password and a shell for an account that
   had none, high after a break-in; people's own password changes are left out
   ([ADR-0028](docs/adr/0028-more-account-changes.md)).
+- Dashboard: a page for each address, with its failed logins and logins on a
+  timeline, the accounts it tried, every incident it had a part in, and its log
+  lines. Incidents link to it, and searching for an address offers it
+  ([ADR-0030](docs/adr/0030-a-page-per-address.md)).
 - `--state <file>`: live mode survives a restart. It analyzes what was logged
   while it was down, through rotation, continues attacks in progress without
   reporting them twice, and keeps the networks it learned
