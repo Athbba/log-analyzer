@@ -123,14 +123,14 @@ The engine was checked against the original implementation, which is kept unchan
 
 ## Speed and memory
 
-`npm run bench` generates a deliberately hostile synthetic log in memory: 70% of lines are single guesses from ever-new random IPs, as from a large botnet, mixed with brute-force bursts, logins, logouts and sudo noise. It then analyzes it. CI repeats it on every pull request and fails if it falls short of the numbers in the README; its machine runs the million lines in 7.5 s (~134,000 lines/s) with a live heap of 46–50 MB. Measured on my Windows laptop with Node 24.21 for v1.0.0:
+`npm run bench` generates a deliberately hostile synthetic log in memory: 70% of lines are single guesses from ever-new random IPs, as from a large botnet, mixed with brute-force bursts, logins, logouts and sudo noise. It then analyzes it. CI repeats it on every pull request and fails if it falls short of the numbers in the README; with all eleven rules, six runs there took 6.8–10.3 s (97,000–147,000 lines/s), as GitHub's machines vary, each with a live heap of 46–50 MB. For the table, both ways ran on the same 4-core cloud machine (2.1 GHz Xeon) with Node 22.24, for v1.1.0:
 
-| 1M lines, all eight rules | time | live heap after GC at 25 / 50 / 75 / 100% |
+| 1M lines, all eleven rules | time | live heap after GC at 25 / 50 / 75 / 100% |
 |---|---|---|
-| streaming (current) | 9.0–9.1 s, ~110,000 lines/s | 45 / 47 / 45 / 44 MB |
-| collect, then analyze (the v0.1.0 approach) | 9.5 s | 93 / 182 / 270 / 360 MB |
+| streaming (current) | 9.4–9.8 s, ~105,000 lines/s | 48 / 50 / 48 / 47 MB |
+| collect, then analyze (the v0.1.0 approach) | 8.4–8.8 s, ~117,000 lines/s | 96 / 185 / 273 / 363 MB |
 
-The streaming time is from two repeat runs; the first run after a rebuild took 13.7 s. Memory is what matters here: streaming stays flat while collecting grows with the log. The collect path also can't run the log-tampering rule, which needs every line rather than only authentication events. At 4M lines the streaming run took 38.8 s (~103,000 lines/s), and its live heap was 43 / 50 / 56 / 57 MB at each million. The slow rise fits the findings kept for the final report, which grow with the number of attacks rather than lines (not yet measured separately). Resident memory (RSS) is higher than the live heap in both cases, because V8 holds on to memory it has freed.
+The times are from five streaming runs and three collecting runs. Collecting is slightly faster, but memory is what matters here: streaming stays flat while collecting grows with the log. The collect path also can't run the log-tampering rule, which needs every line rather than only authentication events. At 4M lines one streaming run took 41.8 s (~96,000 lines/s), and its live heap was 47 / 54 / 60 / 61 MB at each million. The slow rise fits the findings kept for the final report, which grow with the number of attacks rather than lines (not yet measured separately). Resident memory (RSS) is higher than the live heap in both cases, because V8 holds on to memory it has freed.
 
 ## Testing
 
