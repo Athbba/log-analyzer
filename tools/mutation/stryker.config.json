@@ -13,6 +13,7 @@
       "test/detectors.test.js",
       "test/known-networks.test.js",
       "test/new-key.test.js",
+      "test/ssh-sessions.test.js",
       "test/live-incidents.test.js",
       "test/addresses.test.js",
       "test/lab-fixture.test.js",
