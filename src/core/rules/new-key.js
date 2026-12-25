@@ -19,13 +19,13 @@
 // State: the keys of each user, and the last break-in of each account.
 
 import { BoundedMap } from '../bounded.js';
+import { breachIn } from '../breach.js';
 import { UserHistory } from '../user-history.js';
 
-/** @typedef {import('../../types.js').Finding} Finding */
 /** @typedef {import('../../types.js').SuccessEvent} SuccessEvent */
 /** @typedef {import('../engine.js').RuleContext} RuleContext */
 /** @typedef {import('../engine.js').Rule} Rule */
-/** @typedef {{ user: string, ip: string, time: number }} Breach */
+/** @typedef {import('../breach.js').Breach} Breach */
 
 /** Other users of a key listed in a finding. */
 export const MAX_OTHER_USERS = 10;
@@ -118,24 +118,4 @@ export function createNewKey(ctx) {
       return { keys: known.keys + breaches.size, entries: known.entries };
     },
   };
-}
-
-/**
- * The break-in a finding of another rule reports, if it does.
- * @param {Finding} f
- * @returns {Breach | null}
- */
-function breachIn(f) {
-  if (f.severity !== 'high') return null;
-  switch (f.rule) {
-    case 'possible-breach':
-      return { user: f.user, ip: f.ip, time: f.time };
-    case 'brute-force':
-    case 'password-spray':
-      return f.loggedIn && { user: f.loggedIn.user, ip: f.ip, time: f.loggedIn.time };
-    case 'distributed-brute-force':
-      return f.loggedIn && { user: f.user, ip: f.loggedIn.ip, time: f.loggedIn.time };
-    default:
-      return null;
-  }
 }
