@@ -15,6 +15,7 @@
 import { Health } from './bounded.js';
 import { KnownNetworks } from './known-networks.js';
 import { resolveOptions } from './options.js';
+import { SshSessions } from './ssh-sessions.js';
 import { createAccountChange } from './rules/account-change.js';
 import { createBruteForce } from './rules/brute-force.js';
 import { createDistributedBruteForce } from './rules/distributed-brute-force.js';
@@ -38,6 +39,7 @@ import { createUnusualHour } from './rules/unusual-hour.js';
  * @property {ResolvedOptions} options
  * @property {Health} health
  * @property {KnownNetworks} knownNetworks  Where each user logs in from, up to the event before this one.
+ * @property {SshSessions} sessions  The SSH sessions open at this event.
  * @property {(finding: Finding) => void} emit  Report a new finding.
  * @property {(finding: Finding) => void} update  Report that a finding changed (same object).
  */
@@ -95,6 +97,7 @@ export function createEngine(options = {}, { onFinding, keepFindings = true, rul
   const resolved = resolveOptions(options);
   const health = new Health();
   const knownNetworks = new KnownNetworks(resolved, health);
+  const sessions = new SshSessions(resolved, health);
   /** @type {Finding[]} */
   const kept = [];
   /** @type {WeakMap<Finding, { rule: Rule, published: boolean }>} */
@@ -115,6 +118,7 @@ export function createEngine(options = {}, { onFinding, keepFindings = true, rul
       options: resolved,
       health,
       knownNetworks,
+      sessions,
       emit(finding) {
         meta.set(finding, { rule: rules[index], published: false });
         if (keepFindings) kept.push(finding);
@@ -145,6 +149,7 @@ export function createEngine(options = {}, { onFinding, keepFindings = true, rul
   function advanceTo(time) {
     clock = time;
     knownNetworks.advance(clock);
+    sessions.advance(clock);
     for (const rule of rules) rule.onAdvance?.(clock);
   }
 
@@ -168,6 +173,7 @@ export function createEngine(options = {}, { onFinding, keepFindings = true, rul
     /** @param {AuthEvent} event */
     push(event) {
       observe(event.time);
+      sessions.onEvent(event);
       for (const rule of rules) rule.onEvent(event);
       if (event.type === 'success') knownNetworks.learn(event.user, knownNetworks.networkOf(event.ip), event.time);
     },

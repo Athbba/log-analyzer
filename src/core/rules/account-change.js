@@ -6,7 +6,7 @@
 // possible breach); otherwise medium for admin rights (or UID 0), low for a
 // plain user.
 //
-// State: sudo lines from the last minute, open SSH sessions, the tool runs of
+// State: sudo lines from the last minute, the tool runs of
 // the last minute (useradd -G logs the user and each group on separate lines),
 // high-severity breaches per IP, and recent changes that a breach escalated
 // after the fact could still affect.
@@ -28,8 +28,6 @@ const SUDO_MATCH_MS = MINUTE;
 const CHANGE_GROUP_MS = MINUTE;
 // Commands whose sudo line identifies who made an account change.
 const ACCOUNT_TOOLS = new Set(['useradd', 'adduser', 'usermod', 'gpasswd']);
-
-/** @typedef {{ host: string, ip: string, user: string, start: number, end: number, seq: number }} Session */
 
 /**
  * One run of an account tool.
@@ -53,12 +51,6 @@ export function createAccountChange(ctx) {
   const { adminGroups, windowMs, limits } = ctx.options;
   /** @type {TimeWindow<SudoEvent>} */
   const sudo = new TimeWindow('account-change: sudo lines', limits.maxKeys, ctx.health);
-  /** Open SSH sessions by host, sshd PID and user; sessions that can't be closed get a unique key. */
-  /** @type {BoundedMap<string, Session>} */
-  const sessions = new BoundedMap('account-change: open SSH sessions', limits.maxKeys, ctx.health);
-  /** Sessions that closed at the current time still count as open at that time. */
-  /** @type {Session[]} */
-  let closedNow = [];
   /** @type {BoundedMap<string, Change>} */
   const changes = new BoundedMap('account-change: tool runs', limits.maxKeys, ctx.health);
   /** High-severity possible breaches per IP, oldest first. */
@@ -67,16 +59,7 @@ export function createAccountChange(ctx) {
   /** Changes a breach escalated after the fact could still affect. */
   /** @type {Change[]} */
   let recent = [];
-  let seq = 0;
-  let clock = -Infinity;
   let nextSweep = -Infinity;
-
-  /**
-   * @param {string} host
-   * @param {number | null} pid
-   * @param {string} user
-   */
-  const sessionKey = (host, pid, user) => `${host} ${pid} ${user}`;
 
   /**
    * The most recent high-severity breach from any of `ips` at or before `time`.
@@ -134,9 +117,6 @@ export function createAccountChange(ctx) {
     let change = changes.get(key);
     if (!change) {
       const by = whoRan(event);
-      const open = [...sessions.values(), ...closedNow]
-        .filter((s) => s.host === event.host && s.start <= event.time && event.time <= s.end && (by === null || s.user === by))
-        .sort((a, b) => a.seq - b.seq);
       change = {
         host: event.host,
         time: event.time,
@@ -145,7 +125,7 @@ export function createAccountChange(ctx) {
         uid: null,
         groups: [],
         by,
-        sessionIps: [...new Set(open.map((s) => s.ip))],
+        sessionIps: ctx.sessions.ipsAt(event.host, event.time, by),
         finding: null,
       };
       changes.set(key, change);
@@ -177,32 +157,7 @@ export function createAccountChange(ctx) {
     name: 'account-change',
 
     onEvent(event) {
-      if (event.time > clock) {
-        clock = event.time;
-        closedNow = closedNow.filter((s) => s.end >= clock);
-      }
       switch (event.type) {
-        case 'success': {
-          const session = { host: event.host, ip: event.ip, user: event.user, start: event.time, end: Infinity, seq: seq++ };
-          const key = event.pid === null ? `unclosable ${session.seq}` : sessionKey(event.host, event.pid, event.user);
-          // A reused PID before the old session logged out: the old one can
-          // never be closed now, so it stays open (until it is forgotten).
-          const previous = sessions.get(key);
-          if (previous) sessions.set(`unclosable ${previous.seq}`, previous);
-          sessions.set(key, session);
-          break;
-        }
-        case 'logout': {
-          if (event.pid === null) break;
-          const key = sessionKey(event.host, event.pid, event.user);
-          const session = sessions.get(key);
-          if (session) {
-            session.end = event.time;
-            sessions.delete(key);
-            closedNow.push(session);
-          }
-          break;
-        }
         case 'sudo':
           sudo.dropBefore(event.time - SUDO_MATCH_MS);
           sudo.push(event);
@@ -232,7 +187,6 @@ export function createAccountChange(ctx) {
       changes.sweep((c) => c.time < time - CHANGE_GROUP_MS);
       recent = recent.filter((c) => c.time >= time - windowMs);
       const forgotten = time - limits.memoryMs;
-      sessions.sweep((s) => s.start < forgotten);
       breaches.sweep((list) => {
         const kept = list.filter((b) => b.time >= forgotten);
         list.splice(0, list.length, ...kept);
@@ -244,8 +198,8 @@ export function createAccountChange(ctx) {
       let entries = 0;
       for (const list of breaches.values()) entries += list.length;
       return {
-        keys: sessions.size + changes.size + breaches.size,
-        entries: sudo.length + closedNow.length + recent.length + entries,
+        keys: ctx.sessions.size().keys + changes.size + breaches.size,
+        entries: sudo.length + ctx.sessions.size().entries + recent.length + entries,
       };
     },
   };
