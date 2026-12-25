@@ -63,12 +63,22 @@ const SUDO_REFUSED_RE = /^ *(\S+) : (?:([1-9]\d{0,5}) incorrect password attempt
 const SUDO_COMMAND = ' ; COMMAND=';
 
 // shadow-utils account tools. adduser and addgroup are wrappers around these.
-const ACCOUNT_PROGRAMS = new Set(['useradd', 'usermod', 'gpasswd']);
+const ACCOUNT_PROGRAMS = new Set(['useradd', 'usermod', 'gpasswd', 'userdel', 'passwd', 'chpasswd', 'chsh']);
 const NEW_USER_RE = /^new user: name=([^,]+), UID=(\d+),/;
 // From useradd -G and usermod -aG. The "shadow group" twin line is skipped.
 const ADDED_TO_GROUP_RE = /^add '([^']+)' to group '([^']+)'$/;
 // From gpasswd -a, which `adduser <user> <group>` uses.
 const GPASSWD_ADDED_RE = /^user (\S+) added by \S+ to group (\S+)$/;
+// The wording is the same in shadow 4.5 to 4.20. PAM logs a password set with
+// passwd or chpasswd; passwd itself logs its other options (-l, -u, -d, …),
+// without saying which.
+const DELETED_RE = /^delete user '([^']+)'$/;
+const PAM_PASSWORD_RE = /^pam_unix\(\w+:chauthtok\): password changed for (\S+)$/;
+const PASSWD_RE = /^password for '([^']+)' changed by '[^']*'$/;
+const USERMOD_PASSWORD_RE = /^(change|lock|unlock) user '([^']+)' password$/;
+const UID_RE = /^change user '([^']+)' UID from '(\d+)' to '(\d+)'$/;
+const SHELL_RE = /^change user '([^']+)' shell from '([^']*)' to '(.*)'$/;
+const CHSH_RE = /^changed user '([^']+)' shell to '(.*)'$/;
 
 /** Connections remembered as already counted, until their last line. */
 export const MAX_CONNECTIONS = 50_000;
@@ -273,5 +283,14 @@ function accountEvent(msg, base) {
   if ((m = NEW_USER_RE.exec(msg))) return { type: 'account', ...base, action: 'user-created', user: m[1], uid: Number(m[2]) };
   if ((m = ADDED_TO_GROUP_RE.exec(msg))) return { type: 'account', ...base, action: 'group-added', user: m[1], group: m[2] };
   if ((m = GPASSWD_ADDED_RE.exec(msg))) return { type: 'account', ...base, action: 'group-added', user: m[1], group: m[2] };
+  if ((m = DELETED_RE.exec(msg))) return { type: 'account', ...base, action: 'user-deleted', user: m[1] };
+  if ((m = PAM_PASSWORD_RE.exec(msg) ?? PASSWD_RE.exec(msg))) return { type: 'account', ...base, action: 'password-changed', user: m[1] };
+  if ((m = USERMOD_PASSWORD_RE.exec(msg))) {
+    const action = m[1] === 'change' ? 'password-changed' : m[1] === 'lock' ? 'password-locked' : 'password-unlocked';
+    return { type: 'account', ...base, action, user: m[2] };
+  }
+  if ((m = UID_RE.exec(msg))) return { type: 'account', ...base, action: 'uid-changed', user: m[1], uidFrom: Number(m[2]), uid: Number(m[3]) };
+  if ((m = SHELL_RE.exec(msg))) return { type: 'account', ...base, action: 'shell-changed', user: m[1], shellFrom: m[2], shell: m[3] };
+  if ((m = CHSH_RE.exec(msg))) return { type: 'account', ...base, action: 'shell-changed', user: m[1], shell: m[2] };
   return null;
 }
