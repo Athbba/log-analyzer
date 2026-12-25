@@ -12,6 +12,7 @@ import { parseLines } from '../../src/parse.js';
  * @property {string} scenario  The scenario that produces it.
  * @property {string | null} [ip]  Source IP; null for findings with no single IP.
  * @property {string} [subject]  For incidents with no IP: their subject, e.g. "user dave".
+ * @property {false} [inFixture]  Set for a scenario added since the committed log was recorded.
  * @property {string[]} findings  Expected findings as "rule:severity", in any order.
  */
 
@@ -35,9 +36,10 @@ export function loadLabels(path) {
  * Compares the analyzer's incidents on `text` with the labels.
  * @param {string} text  The whole log.
  * @param {Labels} labels
+ * @param {{ fixture?: boolean }} [options]  Whether it is the committed log.
  * @returns {Promise<string[]>} One message per mismatch; empty when it all matches.
  */
-export async function checkLabels(text, labels) {
+export async function checkLabels(text, labels, { fixture = false } = {}) {
   const { events, stats } = await parseLines(text.split('\n'), labels.year === undefined ? {} : { year: labels.year });
   const incidents = analyze(events);
   const problems = [];
@@ -48,7 +50,7 @@ export async function checkLabels(text, labels) {
   /** @param {{ ip?: string | null, subject?: string | null }} x */
   const keyOf = (x) => (x.subject ? `subject ${x.subject}` : `ip ${x.ip ?? null}`);
   const seen = new Set();
-  for (const label of labels.incidents) {
+  for (const label of labels.incidents.filter((l) => !fixture || l.inFixture !== false)) {
     const key = keyOf(label);
     const incident = incidents.find((i) => keyOf(i) === key);
     seen.add(key);

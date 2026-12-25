@@ -36,6 +36,13 @@ services:
       lab:
         ipv4_address: 172.30.0.20
 
+  # A second workstation, where sudo refuses bob and dave.
+  office-sudo:
+    <<: *client
+    networks:
+      lab:
+        ipv4_address: 172.30.0.21
+
   # Attacker running a dictionary attack against common account names.
   attacker-guess:
     <<: *client
