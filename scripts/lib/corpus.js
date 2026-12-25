@@ -7,7 +7,7 @@
 //   thresholds, so recall is measured rather than assumed;
 // - benign lookalikes: office NAT typos, roaming users, a misconfigured
 //   internal service, travelling users, new SSH keys, everyday and refused sudo
-//   commands, maintenance gaps, clock steps and, in the RFC 3339 datasets, the end of daylight saving time.
+//   commands, account administration, maintenance gaps, clock steps and, in the RFC 3339 datasets, the end of daylight saving time.
 //
 // Ground truth says what is malicious, not what a rule should fire on. Each
 // malicious item names its primary rule (the one meant to catch it, for
@@ -440,6 +440,97 @@ export function generateDataset(seed) {
     const gap = r4.int(10, 240) * 1000;
     for (let k = 1; k <= rounds; k++) sudo(at + k * gap, user, '/usr/bin/su', WRONG);
     sudoAttack('guessing the sudo password', `${user} ${ip}`, at, at + rounds * gap, { guesses: rounds * 3 });
+  }
+
+  // Changes to accounts, once more with their own random numbers.
+  const r5 = portRandom = prng(seed * 49_979_687 + 19);
+  /** One run of an account tool, by a sudo user or (null) without sudo. @param {number} at @param {string | null} by @param {string} command @param {string} program @param {string[]} messages */
+  const change = (at, by, command, program, ...messages) => {
+    if (by !== null) sudo(at, by, command);
+    const pid = nextPid++;
+    for (const msg of messages) emit(at + 1000, program, pid, msg);
+  };
+  /** @param {number} at @param {string | null} by @param {string} user */
+  const setPassword = (at, by, user) => change(at, by, `/usr/bin/passwd${user === 'root' ? '' : ` ${user}`}`, 'passwd', `pam_unix(passwd:chauthtok): password changed for ${user}`);
+  /** @param {number} at @param {string | null} by @param {string} user */
+  const openShell = (at, by, user) => change(at, by, `/usr/sbin/usermod -s /bin/bash ${user}`, 'usermod', `change user '${user}' shell from '/usr/sbin/nologin' to '/bin/bash'`);
+  /** @param {number} at @param {string | null} by @param {string} user @param {number} from @param {number} to */
+  const setUid = (at, by, user, from, to) => change(at, by, `/usr/sbin/usermod -o -u ${to} ${user}`, 'usermod', `change user '${user}' UID from '${from}' to '${to}'`);
+  /** @param {number} at @param {string | null} by @param {string} user */
+  const deleteUser = (at, by, user) => change(at, by, `/usr/sbin/userdel -r ${user}`, 'userdel', `delete user '${user}'`, `removed group '${user}' owned by '${user}'`);
+  /** An admin at their desk, or someone else. @param {'dave' | 'bob' | 'erin'} user */
+  const working = (user) => {
+    const at = START + r5.int(0, 2) * DAY + r5.int(9 * 60, 16 * 60) * MIN;
+    session(USERS[user].home, user, at - 5 * MIN, USERS[user].method, 60);
+    return at;
+  };
+  if (r5.chance(0.5)) {
+    const user = /** @type {'bob' | 'erin'} */ (r5.pick(['bob', 'erin']));
+    const at = working(user);
+    setPassword(at, null, user);
+    lookalike('people changing their own password', `user ${user}`, at, at);
+  }
+  if (r5.chance(0.3)) {
+    const at = working('dave');
+    change(at, 'dave', '/usr/sbin/useradd -m judy', 'useradd', 'new user: name=judy, UID=1101, GID=1101, home=/home/judy, shell=/bin/bash, from=/dev/pts/0');
+    setPassword(at + 30_000, 'dave', 'judy');
+    lookalike('a new colleague', 'user judy', at, at + 30_000);
+  }
+  if (r5.chance(0.4)) {
+    const user = r5.pick(STAFF);
+    const at = working('dave');
+    setPassword(at, 'dave', user);
+    lookalike('an admin resetting a password', `user ${user}`, at, at);
+  }
+  if (r5.chance(0.25)) {
+    const at = working('dave');
+    change(at, 'dave', '/usr/sbin/usermod -L mallory', 'usermod', "lock user 'mallory' password");
+    deleteUser(at + MIN, 'dave', 'mallory');
+    lookalike('a colleague leaving', 'user mallory', at, at + MIN);
+  }
+  if (r5.chance(0.1)) {
+    const at = working('dave');
+    setUid(at, 'dave', 'ivan', 1009, 2009);
+    lookalike('renumbered user', 'user ivan', at, at);
+  }
+  // Two hard ones: what an attacker would do, done by an admin.
+  if (r5.chance(0.1)) {
+    const at = working('dave');
+    setPassword(at, 'dave', 'root');
+    lookalike('an admin setting root\'s password', 'user root', at, at);
+  }
+  if (r5.chance(0.1)) {
+    const at = working('dave');
+    openShell(at, 'dave', 'proxy');
+    lookalike('an admin giving a service account a shell', 'user proxy', at, at);
+  }
+  /** @param {string} kind @param {string} user @param {number} at @param {string[]} [accept] */
+  const accountAttack = (kind, user, at, accept = []) =>
+    truth.push({ id: `account-${user}`, kind, primary: 'account-change', accept, key: `user ${user}`, from: wall(at), to: wall(at), params: {} });
+  if (brokenInto && r5.chance(0.7)) {
+    // The attacker who guessed a password locks the owner out, or makes a way back.
+    const { user } = brokenInto;
+    const at = brokenInto.to + r5.int(1, 25) * MIN;
+    const by = user === 'root' ? null : user;
+    const step = r5.pick(['own password', 'own password', 'shell', 'uid', 'delete']);
+    if (step === 'own password') setPassword(at, null, user);
+    else if (step === 'shell') openShell(at, by, 'irc');
+    else if (step === 'uid') setUid(at, by, 'news', 9, 0);
+    else deleteUser(at, by, 'heidi');
+    accountAttack('account change after a break-in', { 'own password': user, shell: 'irc', uid: 'news', delete: 'heidi' }[step] ?? user, at);
+  }
+  if (r5.chance(0.6)) {
+    // A stolen key of an admin whose sudo asks for no password.
+    const ip = `2001:db8:bad:${r5.int(1, 9999)}::7`; // a network no other scenario uses
+    const at = START + r5.int(1, 2) * DAY + r5.int(0, 22 * 60) * MIN;
+    session(ip, 'dave', at, 'publickey', 30);
+    truth.push({ id: `stolen-dave-${ip}`, kind: 'stolen credentials', primary: 'new-source', accept: ['unusual-hour'], key: `dave ${ip}`, from: wall(at), to: wall(at), params: {} });
+    const step = r5.pick(['root', 'games', 'sync', 'grace']);
+    const when = at + r5.int(1, 20) * MIN;
+    if (step === 'games') setUid(when, 'dave', step, 5, 0);
+    else if (step === 'sync') openShell(when, 'dave', step);
+    else setPassword(when, 'dave', step);
+    accountAttack('account change with a stolen key', step, when);
   }
   portRandom = r;
 
