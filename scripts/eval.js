@@ -28,7 +28,7 @@ const OUT = fileURLToPath(new URL('../docs/evaluation.md', import.meta.url));
 const LAB_LOG = fileURLToPath(new URL('../test/fixtures/lab/auth.log', import.meta.url));
 const LAB_LABELS = fileURLToPath(new URL('../test/fixtures/lab/labels.json', import.meta.url));
 const CORPUS_SIZE = 40;
-const RULES = ['brute-force', 'password-spray', 'distributed-brute-force', 'possible-breach', 'new-source', 'new-key', 'sudo-abuse', 'log-tampering'];
+const RULES = ['brute-force', 'password-spray', 'distributed-brute-force', 'possible-breach', 'new-source', 'new-key', 'sudo-abuse', 'account-change', 'log-tampering'];
 const MIN = 60_000;
 
 /** @type {{ name: string, options: AnalyzerOptions, note: string }[]} */
@@ -118,8 +118,7 @@ async function evaluate(datasets, options) {
     for (const t of dataset.truth) if (alerting.some((i) => i.findings.some((f) => matches(f, t)))) alerts.alerted++;
 
     for (const f of findings) {
-      // A low possible breach is a typo by design: context, not a claim of an attack.
-      if (!(f.rule in perRule) || (f.rule === 'possible-breach' && f.severity === 'low')) continue;
+      if (!(f.rule in perRule) || isContext(f)) continue;
       if (dataset.truth.some((t) => (t.primary === f.rule || t.accept.includes(f.rule)) && matches(f, t))) {
         perRule[f.rule].tp++;
       } else {
@@ -128,7 +127,7 @@ async function evaluate(datasets, options) {
       }
     }
     for (const t of dataset.truth) {
-      const caught = findings.some((f) => f.rule === t.primary && !(f.rule === 'possible-breach' && f.severity === 'low') && matches(f, t));
+      const caught = findings.some((f) => f.rule === t.primary && !isContext(f) && matches(f, t));
       perRule[t.primary].items++;
       if (caught) perRule[t.primary].detected++;
       outcomes.push({ truth: t, caught });
@@ -143,6 +142,13 @@ async function evaluate(datasets, options) {
  * @param {Dataset} dataset
  */
 const causeOf = (f, dataset) => dataset.benign.find((b) => matches(f, b))?.kind ?? 'other';
+
+/**
+ * A low possible breach is a typo by design, and a low account change is a
+ * record of admin work: context, not a claim of an attack.
+ * @param {Finding} f
+ */
+const isContext = (f) => f.severity === 'low' && (f.rule === 'possible-breach' || f.rule === 'account-change');
 
 /** @param {Map<string, number>} counts @param {string} key */
 const count = (counts, key) => counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -181,10 +187,10 @@ async function main() {
     '',
     'Precision and recall of the rules that have labelled attacks to find, measured on two kinds of data:',
     '',
-    `- **Synthetic corpus:** ${CORPUS_SIZE} seeded datasets of three days each (${corpusLines.toLocaleString('en-US')} lines, ${corpusItems} labelled attacks; half classic syslog, half RFC 3339 across the end of DST). Attack sizes are random and **deliberately straddle the default thresholds**, so recall below 100% is expected and shows where the thresholds sit. Each dataset also contains benign lookalikes: office NAT typos, roaming users, a misconfigured internal service, travelling users, new and shared SSH keys, everyday, mistyped and refused sudo commands, maintenance downtime, NTP clock steps, and DST. See [scripts/lib/corpus.js](../scripts/lib/corpus.js).`,
+    `- **Synthetic corpus:** ${CORPUS_SIZE} seeded datasets of three days each (${corpusLines.toLocaleString('en-US')} lines, ${corpusItems} labelled attacks; half classic syslog, half RFC 3339 across the end of DST). Attack sizes are random and **deliberately straddle the default thresholds**, so recall below 100% is expected and shows where the thresholds sit. Each dataset also contains benign lookalikes: office NAT typos, roaming users, a misconfigured internal service, travelling users, new and shared SSH keys, everyday, mistyped and refused sudo commands, account administration, maintenance downtime, NTP clock steps, and DST. See [scripts/lib/corpus.js](../scripts/lib/corpus.js).`,
     `- **Docker lab:** the recorded run in [test/fixtures/lab/](../test/fixtures/lab/), written by real OpenSSH 10, sudo and rsyslog (${lab.truth.length} labelled attacks).`,
     '',
-    'A finding counts as a true positive if it matches a malicious item its rule is meant or allowed to catch: the same subject (IP or IPv6 /64, user, or the log), and a span overlapping the time of the item, from 10 minutes before it to an hour after. Recall counts each item once, under the rule meant to catch it. Every other finding of these rules is a false positive. Possible breach counts only when high: a low one is a typo by design. Unusual hour and account change are context rules with no separate ground truth here; their behaviour is covered by the sample log, the lab, and the tests.',
+    'A finding counts as a true positive if it matches a malicious item its rule is meant or allowed to catch: the same subject (IP or IPv6 /64, user, or the log), and a span overlapping the time of the item, from 10 minutes before it to an hour after. Recall counts each item once, under the rule meant to catch it. Every other finding of these rules is a false positive. Low possible breaches and account changes are left out, as findings or as detections: the first are typos by design, the second a record of admin work. Unusual hour is a context rule with no separate ground truth here; its behaviour is covered by the sample log, the lab, and the tests.',
     '',
     '**Read these numbers for what they are.** The synthetic data was written alongside the rules, by the same author, so it can only test the cases that were thought of. Real traffic will be messier. The value of the corpus is in the trade-offs it makes visible: which attacks fall below the thresholds, and which benign patterns trip the rules.',
   ];
