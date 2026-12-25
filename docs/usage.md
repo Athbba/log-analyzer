@@ -167,6 +167,13 @@ times use the log server's clock, without a browser-timezone conversion. The
 histogram retains full-run context. **Full window** removes only the time bounds;
 **Reset** removes all filters. Incident links and the breadcrumb preserve filters.
 
+**Everything from this address**, on an incident, opens a page about the address
+itself: its failed logins and logins on a timeline, the accounts it tried, its
+incidents and any others it took part in, and its log lines
+([ADR-0030](adr/0030-a-page-per-address.md)). Searching for an address offers
+the same page, also for one that no rule reported. IPv6 addresses share the page
+of their /64. The page covers the whole run, whatever the filters.
+
 **Copy raw** copies the displayed stored evidence without gutter numbers. Control
 characters remain visible escapes. If the clipboard is unavailable, open evidence
 receives focus for manual selection. More than 500 matching incidents are counted

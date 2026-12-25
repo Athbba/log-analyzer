@@ -15,6 +15,8 @@ import { createServer } from 'node:http';
 import { errorMessage } from '../io/cli.js';
 import { openStore } from '../io/store.js';
 import { countIncidents, failureTrace, findingMarks, incidentCounts, incidentDetail, incidentsFor, incidentSummary, listRuns, RULES, runSummary, SEVERITIES } from './queries.js';
+import { findSource, sourceDetail } from './source-queries.js';
+import { sourcePage } from './source-view.js';
 import { CHART_INCIDENTS, errorPage, incidentPage, overviewPage } from './views.js';
 
 /** @typedef {import('node:http').IncomingMessage} IncomingMessage */
@@ -147,7 +149,14 @@ export function createDashboard({ dbPath, host = '127.0.0.1', port = 4797 }) {
       const hasSpan = run.first !== null && run.last !== null;
       const trace = hasSpan ? failureTrace(db, run.id, run.first, run.last, 160) : [];
       const marks = findingMarks(db, incidents.slice(0, CHART_INCIDENTS).map((i) => i.id));
-      return page(200, overviewPage({ run, runs, incidents, total, trace, marks, filters, counts, facets }));
+      return page(200, overviewPage({ run, runs, incidents, total, trace, marks, filters, counts, facets, source: filters.q === '' ? null : findSource(db, run.id, filters.q) }));
+    }
+
+    if (url.pathname === '/source') {
+      const source = findSource(db, run.id, url.searchParams.get('ip') ?? '');
+      if (source === null) return page(404, errorPage(404, 'This run has nothing from that address.'));
+      const detail = sourceDetail(db, run.id, source);
+      return page(200, sourcePage({ run, ...detail, filters, marks: findingMarks(db, detail.incidents.slice(0, CHART_INCIDENTS).map((i) => i.id)) }));
     }
 
     const match = /^\/incidents\/(\d{1,9})$/.exec(url.pathname);
