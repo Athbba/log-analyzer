@@ -20,6 +20,7 @@ build.
 | `target` (`lab-target`) | 172.30.0.10 | Debian 13, OpenSSH 10.0, rsyslog writing `/var/log/auth.log` |
 | `office` | 172.30.0.20 | alice, bob and dave doing normal work |
 | `office-sudo` | 172.30.0.21 | bob and dave, refused by sudo |
+| `office-accounts` | 172.30.0.22 | dave changing accounts, a contractor changing a password |
 | `attacker-guess` | 172.30.0.66 | dictionary attack on common account names |
 | `attacker-breakin` | 172.30.0.77 | guesses `deploy`'s password, plants a sudo user |
 | `attacker-spray` | 172.30.0.88 | one password against ten real accounts |
@@ -31,6 +32,7 @@ Scenarios run one after another, in this order:
 |---|---|---|
 | admin work | [admin-work.sh](client/scenarios/admin-work.sh) | possible breach (low), account change (low, medium) |
 | sudo refusals | [sudo.sh](client/scenarios/sudo.sh) | sudo abuse (medium, low twice) |
+| account changes | [accounts.sh](client/scenarios/accounts.sh) | account change (medium twice, low three times) |
 | password guessing | [guessing.sh](client/scenarios/guessing.sh) | brute force (medium) |
 | break-in + backdoor | [break-in.sh](client/scenarios/break-in.sh) | brute force, possible breach, account change, all high |
 | password spray | [spray.sh](client/scenarios/spray.sh) | password spray and brute force (medium) |
