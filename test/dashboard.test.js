@@ -98,7 +98,8 @@ function assertInert(body) {
   for (const tag of body.matchAll(/<([a-z][a-z0-9-]*)\b/gi)) {
     assert.ok(['html', 'head', 'meta', 'title', 'link', 'body', 'header', 'a', 'span', 'main', 'section', 'div', 'h1', 'h2', 'p', 'form', 'label',
       'select', 'option', 'button', 'figure', 'svg', 'rect', 'line', 'text', 'circle', 'figcaption', 'input', 'fieldset', 'legend', 'ol', 'li',
-      'time', 'details', 'summary', 'pre', 'script', 'output', 'nav', 'h3', 'code', 'g', 'dl', 'dt', 'dd', 'footer'].includes(tag[1].toLowerCase()), `unexpected <${tag[1]}>`);
+      'time', 'details', 'summary', 'pre', 'script', 'output', 'nav', 'h3', 'code', 'g', 'dl', 'dt', 'dd', 'footer',
+      'table', 'thead', 'tbody', 'tr', 'th', 'td'].includes(tag[1].toLowerCase()), `unexpected <${tag[1]}>`);
   }
   assert.ok(!body.includes(ESC) && !body.includes(RLO), 'no raw escape or bidi character');
 }
@@ -123,6 +124,16 @@ test('pages built from hostile log content render it as text, everywhere', async
   assert.ok(pages.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), 'usernames are shown, escaped');
   assert.ok(pages.includes('&quot;&gt;&lt;img src=x onerror=alert(2)&gt;'), 'in descriptions and in the raw log lines');
   assert.ok(pages.includes('\\u{202e}'), 'a bidi override is shown as an escape');
+
+  // The page of every source an incident links to, the forged "IP" included.
+  const sources = new Set([...pages.matchAll(/href="(\/source\?[^"]*)"/g)].map((m) => m[1].replaceAll('&amp;', '&')));
+  assert.equal(sources.size, HOSTILE.length + 1);
+  for (const path of sources) {
+    const page = await get(url, path);
+    assert.equal(page.status, 200, path);
+    assertInert(page.body);
+  }
+  assert.ok([...sources].some((path) => path.includes('onmouseover')), 'the forged address has a page');
   // Searching for hostile text is a parameter, not SQL or markup.
   const search = await get(url, `/?run=1&q=${encodeURIComponent("' OR 1=1 --<script>")}`);
   assert.equal(search.status, 200);
@@ -251,6 +262,26 @@ test('range filtering rejects invalid bounds and preserves filters through incid
   assert.match(detail.body, /href="\/\?run=1&amp;severity=medium&amp;rule=brute-force&amp;q=192\.0\.2\.1&amp;from=/);
   assert.match((await get(url, `/?from=${to + 86400000}`)).body, /No incidents match these filters/);
   assert.equal((await get(url, '/?from=2026-09-07T10%3A00&to=2026-09-07T10%3A01')).status, 200);
+});
+
+test('the page of a source is found by address, keeps the filters, and is a 404 when there is nothing to show', async (t) => {
+  const { url } = await hostileDashboard(t);
+  const page = await get(url, '/source?run=1&ip=192.0.2.1&severity=medium');
+  assert.equal(page.status, 200);
+  assert.match(page.body, /<h1>192\.0\.2\.1<\/h1>/);
+  assert.match(page.body, /href="\/\?run=1&amp;severity=medium"/, 'back to the list as it was');
+  assert.match(String(page.headers['content-security-policy']), /default-src 'none'/);
+  for (const path of ['/source', '/source?run=1', '/source?run=1&ip=', '/source?run=1&ip=192.0.2.99', '/source?run=1&ip=%3Cscript%3E', '/source?run=1&ip=%25']) {
+    const missing = await get(url, path);
+    assert.equal(missing.status, 404, path);
+    assert.doesNotMatch(missing.body, /192\.0\.2\.99|&lt;script/, 'the request is not echoed');
+  }
+  assert.equal((await get(url, '/source/?run=1&ip=192.0.2.1')).status, 404);
+
+  // Searching for an address offers its page, whether or not it has an incident.
+  assert.match((await get(url, '/?run=1&q=192.0.2.1')).body, /href="\/source\?run=1&amp;q=192\.0\.2\.1&amp;ip=192\.0\.2\.1"/);
+  assert.doesNotMatch((await get(url, '/?run=1&q=192.0.2')).body, /href="\/source/);
+  assert.doesNotMatch((await get(url, '/?run=1')).body, /href="\/source/);
 });
 
 test('local script and fonts have fixed routes, secure headers and HEAD support', async (t) => {

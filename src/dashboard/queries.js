@@ -69,17 +69,19 @@ function incidentWhere(run, { severities, rule, q, from, to }) {
   return { where: where.join(' AND '), params };
 }
 
+/** @typedef {{ id: number, ip: string | null, subject: string | null, severity: string, time: number, last: number, closed: number, findings: number, rules: string }} IncidentListRow */
+
+/** Incident rows, the most severe first: INCIDENT_ROWS WHERE … BY_SEVERITY LIMIT ?. */
+export const INCIDENT_ROWS = `SELECT i.id, i.ip, i.subject, i.severity, i.time, i.last, i.closed,
+    COUNT(f.id) AS findings, group_concat(DISTINCT f.rule) AS rules
+  FROM incidents i JOIN findings f ON f.incident = i.id`;
+export const BY_SEVERITY = `GROUP BY i.id
+  ORDER BY CASE i.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, i.time, i.id`;
+
 /** @param {DatabaseSync} db @param {number} run @param {Filters} filters */
 export function incidentsFor(db, run, filters) {
   const { where, params } = incidentWhere(run, filters);
-  return /** @type {{ id: number, ip: string | null, subject: string | null, severity: string, time: number, last: number, closed: number, findings: number, rules: string }[]} */ (
-    db.prepare(`SELECT i.id, i.ip, i.subject, i.severity, i.time, i.last, i.closed,
-        COUNT(f.id) AS findings, group_concat(DISTINCT f.rule) AS rules
-      FROM incidents i JOIN findings f ON f.incident = i.id
-      WHERE ${where}
-      GROUP BY i.id
-      ORDER BY CASE i.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, i.time, i.id
-      LIMIT 500`).all(...params));
+  return /** @type {IncidentListRow[]} */ (db.prepare(`${INCIDENT_ROWS} WHERE ${where} ${BY_SEVERITY} LIMIT 500`).all(...params));
 }
 
 /** Counts the complete matching set, before the 500-row display cap.
@@ -113,7 +115,8 @@ export const EVIDENCE_COUNT_CAP = 10_000;
  * What a whole incident involves, over all its findings rather than the
  * first `maxFindings` the page lists: its rules (in RULES order), the
  * usernames its findings name (sorted, at most `maxUsers`, with the real
- * count) and its ATT&CK techniques.
+ * count), the addresses they list when there isn't just one, and its ATT&CK
+ * techniques.
  * @param {DatabaseSync} db
  * @param {number} id
  * @param {number} [maxUsers]
@@ -151,7 +154,17 @@ export function incidentSummary(db, id, maxUsers = 20) {
   const userCount = Number(/** @type {{ n: number }} */ (db.prepare(
     `SELECT COUNT(*) AS n FROM (${names}) WHERE name IS NOT NULL`).get(id, id, id)).n);
 
-  return { rules, users, userCount, techniques: [...techniques.values()].sort((a, b) => a.id.localeCompare(b.id)) };
+  // The busiest sources of an attack on one account, or the sessions that were
+  // open; findings list at most 20 each.
+  const addresses = /** @type {{ ip: string }[]} */ (db.prepare(
+    `SELECT DISTINCT ip FROM (
+       SELECT json_extract(j.value, '$.ip') AS ip FROM findings f, json_each(f.data, '$.sources') j WHERE f.incident = ? AND j.type = 'object'
+       UNION ALL SELECT j.value FROM findings f, json_each(f.data, '$.sessionIps') j WHERE f.incident = ?)
+     WHERE ip IS NOT NULL ORDER BY ip LIMIT 21`).all(id, id)).map((r) => r.ip);
+  const { unlisted } = /** @type {{ unlisted: number }} */ (db.prepare(
+    `SELECT EXISTS (SELECT 1 FROM findings WHERE incident = ? AND json_extract(data, '$.sourceCount') > json_array_length(data, '$.sources')) AS unlisted`).get(id));
+
+  return { rules, users, userCount, addresses: addresses.slice(0, 20), moreAddresses: unlisted === 1 || addresses.length > 20, techniques: [...techniques.values()].sort((a, b) => a.id.localeCompare(b.id)) };
 }
 
 /**
@@ -204,19 +217,22 @@ export function findingMarks(db, ids, perIncident = 200) {
 }
 
 /**
- * Failed logins over the run, in `buckets` equal slices of its time span.
+ * Failed logins over a time span, in `buckets` equal slices.
  * @param {DatabaseSync} db
  * @param {number} run
  * @param {number} first
  * @param {number} last
  * @param {number} buckets
+ * @param {string | null} [source]  Only this source's.
  */
-export function failureTrace(db, run, first, last, buckets) {
+export function failureTrace(db, run, first, last, buckets, source = null) {
   const span = Math.max(1, last - first);
   const counts = new Array(buckets).fill(0);
   const rows = /** @type {{ bucket: number, n: number }[]} */ (db.prepare(
     `SELECT MIN(CAST((time - ?) * ? / ? AS INTEGER), ?) AS bucket, SUM(count) AS n
-     FROM events WHERE run = ? AND type = 'failure' GROUP BY bucket`).all(first, buckets, span, buckets - 1, run));
+     FROM events ${source === null ? '' : 'INDEXED BY events_by_source'}
+     WHERE run = ? AND type = 'failure' ${source === null ? '' : 'AND source = ?'} GROUP BY bucket`)
+    .all(first, buckets, span, buckets - 1, run, ...(source === null ? [] : [source])));
   for (const { bucket, n } of rows) if (bucket >= 0) counts[bucket] = n;
   return counts;
 }
