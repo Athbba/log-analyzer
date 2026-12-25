@@ -151,7 +151,7 @@ and by total attempts:
 | 5–9 | 4 | 4 | 100% |
 | 10–40 | 21 | 20 | 95% |
 
-**Sudo abuse**, by wrong passwords given with a stolen key (default `wrongPasswords` 6; sudo asks three times per command):
+**Sudo abuse**, by wrong passwords given with a stolen key (default `minGuesses` 6; sudo asks three times per command):
 
 | Guesses | Attacks | Detected | Recall |
 |---|---|---|---|

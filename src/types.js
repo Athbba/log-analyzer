@@ -131,7 +131,7 @@
  * Wrong passwords, refused commands and risky commands through sudo.
  * @typedef {object} SudoAbuseOptions
  * @property {boolean} enabled
- * @property {number} wrongPasswords  Wrong sudo passwords by one user that are reported…
+ * @property {number} minGuesses  This many wrong sudo passwords by one user that are reported…
  * @property {number} windowMs  …each within this long of the one before.
  * @property {string[]} ignoreUsers  Accounts not to watch (e.g. a monitoring agent that lacks its sudo rule).
  */

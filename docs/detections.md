@@ -298,7 +298,7 @@ ambiguity.
 for what attackers do next ([ADR-0027](adr/0027-sudo-abuse.md)). Three signs,
 each its own finding (`kind`):
 
-- **wrong-password** (medium): `wrongPasswords` (6) or more wrong sudo
+- **wrong-password** (medium): `minGuesses` (6) or more wrong sudo
   passwords. sudo asks three times, so that is two failed commands. Someone who
   got in with a stolen key doesn't know the password. The finding also says what
   sudo ran next, because the last guess may have been right.
@@ -320,7 +320,7 @@ PWD=… ; USER=… ; COMMAND=…`, where the reason is there only if it refused.
 Signs of one kind, by one user on one server, each within `window` (10 minutes)
 of the one before, are one finding.
 
-**Tuning:** `sudoAbuse.wrongPasswords`, `.window`, `.ignoreUsers` (for example a
+**Tuning:** `sudoAbuse.minGuesses`, `.window`, `.ignoreUsers` (for example a
 monitoring agent whose sudo rule is missing), `.enabled`.
 
 **False positives:** someone who forgot their password, at medium; new
