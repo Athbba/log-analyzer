@@ -94,10 +94,13 @@ False positives by cause:
 | password-spray | 1 | 1 | 100% | 1 | 0 | 100% |
 | distributed-brute-force | 1 | 1 | 100% | 1 | 0 | 100% |
 | possible-breach | 0 | 0 | n/a | 1 | 0 | 100% |
-| account-change | 0 | 0 | n/a | 2 | 1 | 50% |
+| sudo-abuse | 0 | 0 | n/a | 3 | 3 | 0% |
+| account-change | 0 | 0 | n/a | 4 | 3 | 25% |
 
 False positives by cause:
 
+- sudo-abuse on refused sudo at a workstation: 3
+- account-change on account admin at a workstation: 2
 - account-change on office workstation: 1
 
 
@@ -147,10 +150,13 @@ False positives by cause:
 | password-spray | 1 | 1 | 100% | 1 | 0 | 100% |
 | distributed-brute-force | 1 | 1 | 100% | 1 | 0 | 100% |
 | possible-breach | 0 | 0 | n/a | 1 | 0 | 100% |
-| account-change | 0 | 0 | n/a | 2 | 1 | 50% |
+| sudo-abuse | 0 | 0 | n/a | 3 | 3 | 0% |
+| account-change | 0 | 0 | n/a | 4 | 3 | 25% |
 
 False positives by cause:
 
+- sudo-abuse on refused sudo at a workstation: 3
+- account-change on account admin at a workstation: 2
 - account-change on office workstation: 1
 
 ## Where the thresholds sit (synthetic corpus, defaults)

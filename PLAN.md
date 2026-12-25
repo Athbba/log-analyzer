@@ -135,7 +135,7 @@ having looked, or having missed the attack.
 - [x] `sudo-abuse` rule: wrong passwords, refused and risky commands, worse after a suspicious login ([ADR-0027](docs/adr/0027-sudo-abuse.md)). *Check: positive tests and lookalikes; caps; 92% of mutants caught in the new files; browser review of its findings.*
 - [x] Sudo attacks and harmless sudo use in the labelled corpus. *Check: `npm run eval`; 46 of 51 found, the attacks measured before still alerted on.*
 - [x] A lab scenario with a real sudo. *Check: `lab-e2e` in CI.*
-- [ ] Record that scenario in the committed fixture. *Check: `npm run lab:fixture`, then remove `inFixture` from the labels.*
+- [x] Record that scenario in the committed fixture. *Check: the log `lab-e2e` recorded on `main` matches every label; `inFixture` removed.*
 
 ## More account changes (`claude/account-changes-*`)
 
@@ -143,7 +143,7 @@ having looked, or having missed the attack.
 - [x] `account-change` reports them ([ADR-0028](docs/adr/0028-more-account-changes.md)). *Check: tests of each severity, own changes, and break-ins found before and after; the original behaviour still equals the frozen rules; browser review of the findings.*
 - [x] Account attacks and admin work in the labelled corpus. *Check: `npm run eval`; 29 of 38 found, the other 9 low by design or wiped from the log.*
 - [x] A lab scenario with the real tools. *Check: `lab-e2e` in CI.*
-- [ ] Record that scenario in the committed fixture, with the sudo one. *Check: `npm run lab:fixture`, then remove `inFixture` from the labels.*
+- [x] Record that scenario in the committed fixture, with the sudo one. *Check: the same `lab-e2e` log.*
 
 ## Slow guessing (`claude/slow-attacks-*`)
 
