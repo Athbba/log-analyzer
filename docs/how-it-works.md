@@ -105,7 +105,7 @@ flowchart LR
     IN["auth.log<br/>file, stdin, --follow<br/>or --journal"] --> RD["line reader<br/>length cap, rotation"]
   end
   subgraph core["Functional core (pure)"]
-    PA["parser<br/>year resolver"] --> EN["engine<br/>10 rules, bounded state"]
+    PA["parser<br/>year resolver"] --> EN["engine<br/>11 rules, bounded state"]
     EN --> INC["incidents<br/>with ATT&CK labels"]
   end
   RD --> PA
