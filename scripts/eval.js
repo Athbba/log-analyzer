@@ -28,7 +28,7 @@ const OUT = fileURLToPath(new URL('../docs/evaluation.md', import.meta.url));
 const LAB_LOG = fileURLToPath(new URL('../test/fixtures/lab/auth.log', import.meta.url));
 const LAB_LABELS = fileURLToPath(new URL('../test/fixtures/lab/labels.json', import.meta.url));
 const CORPUS_SIZE = 40;
-const RULES = ['brute-force', 'password-spray', 'distributed-brute-force', 'possible-breach', 'new-source', 'new-key', 'sudo-abuse', 'account-change', 'log-tampering'];
+const RULES = ['brute-force', 'password-spray', 'distributed-brute-force', 'slow-guessing', 'possible-breach', 'new-source', 'new-key', 'sudo-abuse', 'account-change', 'log-tampering'];
 const MIN = 60_000;
 
 /** @type {{ name: string, options: AnalyzerOptions, note: string }[]} */
@@ -50,6 +50,8 @@ function keysOf(f) {
   }
   // With two sessions of the user open, it names both addresses instead of one.
   if (f.rule === 'sudo-abuse') keys.push(...f.sessionIps.map((ip) => `${f.user} ${ip}`));
+  // About one account, and the addresses that guessed at it.
+  if (f.rule === 'slow-guessing' && f.kind === 'account') keys.push(...f.sources.map((s) => s.ip));
   if (f.rule === 'log-tampering') keys.push('log');
   return keys;
 }
@@ -58,13 +60,13 @@ function keysOf(f) {
  * Same subject, and the finding's span overlaps the item's (from 10 minutes
  * before it to an hour after).
  * @param {Finding} f
- * @param {{ key: string, from: number, to: number }} item
+ * @param {{ key: string, sources?: string[], from: number, to: number }} item
  */
 function matches(f, item) {
   // A backwards jump's `until` is earlier than its `time`.
   const other = 'until' in f ? f.until : f.time;
   const [start, end] = [Math.min(f.time, other), Math.max(f.time, other)];
-  return keysOf(f).includes(item.key) && end >= item.from - 10 * MIN && start <= item.to + 60 * MIN;
+  return keysOf(f).some((key) => key === item.key || item.sources?.includes(key)) && end >= item.from - 10 * MIN && start <= item.to + 60 * MIN;
 }
 
 /** The lab's truth, from labels.json, as a dataset. */
@@ -187,10 +189,10 @@ async function main() {
     '',
     'Precision and recall of the rules that have labelled attacks to find, measured on two kinds of data:',
     '',
-    `- **Synthetic corpus:** ${CORPUS_SIZE} seeded datasets of three days each (${corpusLines.toLocaleString('en-US')} lines, ${corpusItems} labelled attacks; half classic syslog, half RFC 3339 across the end of DST). Attack sizes are random and **deliberately straddle the default thresholds**, so recall below 100% is expected and shows where the thresholds sit. Each dataset also contains benign lookalikes: office NAT typos, roaming users, a misconfigured internal service, travelling users, new and shared SSH keys, everyday, mistyped and refused sudo commands, account administration, maintenance downtime, NTP clock steps, and DST. See [scripts/lib/corpus.js](../scripts/lib/corpus.js).`,
+    `- **Synthetic corpus:** ${CORPUS_SIZE} seeded datasets of three days each (${corpusLines.toLocaleString('en-US')} lines, ${corpusItems} labelled attacks; half classic syslog, half RFC 3339 across the end of DST). Attack sizes are random and **deliberately straddle the default thresholds**, so recall below 100% is expected and shows where the thresholds sit. Each dataset also contains benign lookalikes: office NAT typos, roaming users, a misconfigured internal service, travelling users, new and shared SSH keys, old passwords in scripts and phones, returning scanners, everyday, mistyped and refused sudo commands, account administration, maintenance downtime, NTP clock steps, and DST. See [scripts/lib/corpus.js](../scripts/lib/corpus.js).`,
     `- **Docker lab:** the recorded run in [test/fixtures/lab/](../test/fixtures/lab/), written by real OpenSSH 10, sudo and rsyslog (${lab.truth.length} labelled attacks).`,
     '',
-    'A finding counts as a true positive if it matches a malicious item its rule is meant or allowed to catch: the same subject (IP or IPv6 /64, user, or the log), and a span overlapping the time of the item, from 10 minutes before it to an hour after. Recall counts each item once, under the rule meant to catch it. Every other finding of these rules is a false positive. Low possible breaches and account changes are left out, as findings or as detections: the first are typos by design, the second a record of admin work. Unusual hour is a context rule with no separate ground truth here; its behaviour is covered by the sample log, the lab, and the tests.',
+    'A finding counts as a true positive if it matches a malicious item its rule is meant or allowed to catch: the same subject (IP or IPv6 /64, user, or the log; for slow guessing at one account, also any address that took part), and a span overlapping the time of the item, from 10 minutes before it to an hour after. Recall counts each item once, under the rule meant to catch it. Every other finding of these rules is a false positive. Low possible breaches and account changes are left out, as findings or as detections: the first are typos by design, the second a record of admin work. Unusual hour is a context rule with no separate ground truth here; its behaviour is covered by the sample log, the lab, and the tests.',
     '',
     '**Read these numbers for what they are.** The synthetic data was written alongside the rules, by the same author, so it can only test the cases that were thought of. Real traffic will be messier. The value of the corpus is in the trade-offs it makes visible: which attacks fall below the thresholds, and which benign patterns trip the rules.',
   ];
@@ -245,6 +247,14 @@ async function main() {
     '**Brute force**, by attempts (default `threshold` 5 within 10 minutes; guesses here are 5–40 s apart):',
     '', '| Attempts | Attacks | Detected | Recall |', '|---|---|---|---|',
     sensitivity(outcomes, 'brute-force', 'attempts', [[3, 4], [5, 9], [10, 40]]),
+    '',
+    '**Slow guessing**, by attempts of one source (default `minAttempts` 8, or `minUsers` 3; guesses are 10–120 minutes apart):',
+    '', '| Attempts | Attacks | Detected | Recall |', '|---|---|---|---|',
+    sensitivity(outcomes, 'slow-guessing', 'bySource', [[3, 7], [8, 15], [16, 24]]),
+    '',
+    'and at one account from 2–6 sources (default `minAttempts` 8 from `minSources` 3):',
+    '', '| Attempts | Attacks | Detected | Recall |', '|---|---|---|---|',
+    sensitivity(outcomes, 'slow-guessing', 'atAccount', [[4, 7], [8, 15], [16, 24]]),
     '',
     '**Sudo abuse**, by wrong passwords given with a stolen key (default `minGuesses` 6; sudo asks three times per command):',
     '', '| Guesses | Attacks | Detected | Recall |', '|---|---|---|---|',
