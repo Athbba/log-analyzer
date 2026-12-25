@@ -14,20 +14,25 @@ const LOG = readFileSync(new URL('./fixtures/lab/auth.log', import.meta.url), 'u
 const LABELS = loadLabels(fileURLToPath(new URL('./fixtures/lab/labels.json', import.meta.url)));
 
 test('the lab log produces exactly the labelled incidents', async () => {
-  assert.deepEqual(await checkLabels(LOG, LABELS), []);
+  assert.deepEqual(await checkLabels(LOG, LABELS, { fixture: true }), []);
+});
+
+test('a fresh run must also have the scenarios added since the committed log', async () => {
+  const added = LABELS.incidents.filter((l) => l.inFixture === false).map((l) => l.scenario);
+  assert.deepEqual((await checkLabels(LOG, LABELS)).map((p) => p.split(':')[0]), added);
 });
 
 test('the label check fails when an attack step is missing', async () => {
   // Without the attacker's successful login, the break-in is only a brute force.
   const withoutLogin = LOG.split('\n').filter((line) => !line.includes('Accepted password for deploy')).join('\n');
-  const problems = await checkLabels(withoutLogin, LABELS);
+  const problems = await checkLabels(withoutLogin, LABELS, { fixture: true });
   assert.ok(problems.some((p) => p.startsWith('break-in: 172.30.0.77 has brute-force:medium,')), problems.join('\n'));
 });
 
 test('the label check fails on an incident nobody labelled', async () => {
   const extra = ['01', '02', '03', '04', '05'].map((s) =>
     `2026-10-17T10:20:${s}.000000+10:00 lab-target sshd-session[9${s}]: Failed password for root from 172.30.0.99 port 4000${s} ssh2`);
-  const problems = await checkLabels(`${LOG}${extra.join('\n')}\n`, LABELS);
+  const problems = await checkLabels(`${LOG}${extra.join('\n')}\n`, LABELS, { fixture: true });
   assert.deepEqual(problems, ['unexpected incident for 172.30.0.99: brute-force:medium']);
 });
 
