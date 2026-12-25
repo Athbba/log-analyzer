@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { analyzeStream } from '../src/io/analyze-stream.js';
 import { evidence, openStore, SCHEMA_VERSION } from '../src/io/store.js';
+import { incidentSummary } from '../src/dashboard/queries.js';
 
 const BIN = fileURLToPath(new URL('../bin/analyze.js', import.meta.url));
 const SAMPLE = fileURLToPath(new URL('../samples/auth.log', import.meta.url));
@@ -182,4 +183,43 @@ test('a planted SSH key, from the log to the report and the stored evidence: a p
   t.after(() => store.close());
   const stored = /** @type {{ data: string }} */ (store.db.prepare("SELECT data FROM findings WHERE rule = 'new-key'").get());
   assert.deepEqual(evidence(store.db, 1, JSON.parse(stored.data)).map((l) => l.text), [log[log.length - 1]]);
+});
+
+test('sudo abuse, from the log to the report, the stored evidence and the dashboard summary', (t) => {
+  const file = tempDb(t);
+  const sudo = (/** @type {string} */ time, /** @type {string} */ user, /** @type {string} */ text, command = '/usr/bin/su', host = 'web01') =>
+    `Sep  8 ${time} ${host} sudo: ${user.padStart(8)} : ${text}TTY=pts/0 ; PWD=/home/${user} ; USER=root ; COMMAND=${command}`;
+  const login = (/** @type {string} */ time, /** @type {string} */ user, /** @type {string} */ ip, /** @type {number} */ pid) =>
+    `Sep  8 ${time} web01 sshd[${pid}]: Accepted password for ${user} from ${ip} port 40000 ssh2`;
+  const wrong = '3 incorrect password attempts ; ';
+  const log = [
+    login('09:00:00', 'dave', '10.0.1.5', 1),
+    sudo('09:01:00', 'dave', wrong),
+    sudo('09:01:00', 'dave', wrong, '/usr/bin/id', 'db01'),
+    sudo('09:01:30', 'carol', wrong),
+    sudo('09:02:00', 'dave', wrong),
+    sudo('09:02:10', 'dave', 'command not allowed ; '),
+    sudo('09:03:00', 'dave', '', '/usr/bin/id'),
+    sudo('09:04:00', 'dave', '', '/usr/bin/id -u'),
+    ...[1, 2, 3, 4, 5, 6].map((s) => `Sep  8 12:00:0${s} web01 sshd[2]: Failed password for bob from 198.51.100.7 port 4100${s} ssh2`),
+    login('12:00:09', 'bob', '198.51.100.7', 3),
+    sudo('12:01:00', 'bob', '', '/usr/bin/cat /etc/shadow'),
+    sudo('12:01:05', 'bob', '', '/usr/bin/rm /var/log/auth.log'),
+  ];
+  const run = (/** @type {string[]} */ ...args) => spawnSync(process.execPath, [BIN, '-', '--year', '2026', ...args], { input: `${log.join('\n')}\n`, encoding: 'utf8' });
+  assert.match(run().stdout, /sudo abuse {7}bob ran 2 risky commands through sudo: password hashes, logs removed or changed/);
+  run('--json', '--db', file);
+  const store = openStore(file, { readOnly: true });
+  t.after(() => store.close());
+  const rows = /** @type {any[]} */ (store.db.prepare("SELECT incident, severity, ip, data FROM findings WHERE rule = 'sudo-abuse' ORDER BY time, severity DESC").all());
+  const lines = rows.map((r) => evidence(store.db, 1, JSON.parse(r.data)).map((l) => l.line));
+  assert.deepEqual(rows.map((r, i) => [r.severity, r.ip, JSON.parse(r.data).kind, lines[i]]), [
+    ['medium', '10.0.1.5', 'wrong-password', [2, 5, 7]], // with the command that ran after
+    ['low', '10.0.1.5', 'not-allowed', [6]],
+    ['high', '198.51.100.7', 'risky-command', [16, 17]],
+  ]);
+  const { rules, techniques } = incidentSummary(store.db, rows[2].incident);
+  assert.ok(rules.includes('sudo-abuse'));
+  assert.deepEqual(techniques.map((x) => x.id).filter((x) => /^T1(548|003|685)/.test(x)), ['T1003.008', 'T1548.003', 'T1685.006']);
+  assert.ok(incidentSummary(store.db, rows[0].incident).techniques.some((x) => x.id === 'T1110.001'));
 });

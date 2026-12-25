@@ -29,8 +29,11 @@ export const LABELS = {
   'distributed-brute-force': 'distributed',
   'new-source': 'new source',
   'new-key': 'new key',
+  'sudo-abuse': 'sudo abuse',
   'log-tampering': 'log tampering',
 };
+/** @type {Record<import('./types.js').SudoRisk, string>} */
+const RISKS = { credentials: 'password hashes', logging: 'logging stopped', logs: 'logs removed or changed' };
 /** @type {Record<Severity, 'red' | 'yellow' | 'cyan'>} */
 const COLORS = { high: 'red', medium: 'yellow', low: 'cyan' };
 const INDENT = ' '.repeat(2 + 19 + 2 + 17);
@@ -155,7 +158,7 @@ function ruleSummary(options) {
     `  unusual hour     a login between ${pad2(from)}:00 and ${pad2((to + 23) % 24)}:59`,
     `  account change   a new user, or a user added to ${options.adminGroups.join('/')}; high if made from an IP that broke in`,
   ];
-  const { spray, distributed, newSource, newKey, tampering } = options;
+  const { spray, distributed, newSource, newKey, sudoAbuse, tampering } = options;
   if (spray.enabled) {
     lines.push(`  password spray   ${spray.minUsers}+ real accounts from one source within ${duration(spray.windowMs)}, at most ${spray.maxAttemptsPerUser} tries each`);
   }
@@ -167,6 +170,9 @@ function ruleSummary(options) {
   }
   if (newKey.enabled) {
     lines.push(`  new key          a login with an SSH key the user hasn't used before (after ${duration(newKey.learningMs)} of learning)`);
+  }
+  if (sudoAbuse.enabled) {
+    lines.push(`  sudo abuse       ${sudoAbuse.wrongPasswords}+ wrong sudo passwords, a command sudo refused, or a risky one; worse after a suspicious login`);
   }
   if (tampering.enabled) {
     lines.push(`  log tampering    no lines for ${duration(tampering.maxGapMs)}, time going back ${duration(tampering.maxBackwardsMs)}+, NUL bytes, or truncation`);
@@ -254,6 +260,19 @@ export function describe(f) {
       if (f.otherUsers.length > 0) lines.push(`the same key is used by ${f.otherUsers.slice(0, 5).join(', ')}${f.otherUsers.length > 5 ? ', and others' : ''}`);
       if (f.newNetwork) lines.push(`from ${f.ip}, a network not seen for ${f.user} before either`);
       if (f.afterBreach) lines.push(`${f.user} was broken into from ${f.afterBreach.ip} at ${stamp(f.afterBreach.time)}`);
+      return lines;
+    }
+    case 'sudo-abuse': {
+      const lines = [
+        f.kind === 'wrong-password' ? `${f.user} gave sudo ${plural(f.count, 'wrong password')}${f.until > f.time ? ` over ${duration(f.until - f.time)}` : ''}`
+        : f.kind === 'not-allowed' ? `sudo refused ${f.user} ${f.count === 1 ? 'once' : `${num(f.count)} times`}: not allowed`
+        : `${f.user} ran ${plural(f.count, 'risky command')} through sudo: ${f.risks.map((r) => RISKS[r]).join(', ')}`,
+        ...f.commands.map((c) => `${f.kind === 'risky-command' ? 'ran' : 'for'}: ${c}`),
+        f.sessionIps.length > 0 ? `in a session from ${f.sessionIps.join(' or ')}` : `${f.user} had no SSH session open`,
+      ];
+      if (f.suspectLogin?.breach) lines.push(`${f.user} was broken into from ${f.suspectLogin.ip} at ${stamp(f.suspectLogin.time)}`);
+      else if (f.suspectLogin) lines.push(`the session began with a suspicious login (${LABELS[f.suspectLogin.rule]}) at ${stamp(f.suspectLogin.time)}`);
+      if (f.ranAfter) lines.push(`then ran through sudo at ${stamp(f.ranAfter.time)}: ${f.ranAfter.command}`);
       return lines;
     }
     case 'log-tampering':

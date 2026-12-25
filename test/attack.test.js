@@ -27,6 +27,7 @@ const SAMPLES = {
   'distributed-brute-force': { ...base, ip: null, rule: 'distributed-brute-force' },
   'new-source': { ...base, rule: 'new-source' },
   'new-key': { ...base, rule: 'new-key' },
+  'sudo-abuse': { ...base, rule: 'sudo-abuse', kind: 'not-allowed', risks: [] },
   'log-tampering': { ...base, ip: null, rule: 'log-tampering' },
 };
 const change = (/** @type {boolean} */ created, /** @type {string[]} */ privilegedGroups) =>
@@ -49,6 +50,14 @@ test('an account change maps by what changed: a new account, admin rights, or bo
   assert.deepEqual(ids(change(true, [])), ['T1136.001']);
   assert.deepEqual(ids(change(false, ['sudo'])), ['T1098.007']);
   assert.deepEqual(ids(change(true, ['sudo', 'adm'])), ['T1136.001', 'T1098.007']);
+});
+
+test('sudo abuse maps by what was tried', () => {
+  const sudo = (/** @type {string} */ kind, /** @type {string[]} */ risks = []) => ids({ ...SAMPLES['sudo-abuse'], kind, risks });
+  assert.deepEqual(sudo('not-allowed'), ['T1548.003']);
+  assert.deepEqual(sudo('wrong-password'), ['T1548.003', 'T1110.001']);
+  assert.deepEqual(sudo('risky-command', ['credentials']), ['T1548.003', 'T1003.008']);
+  assert.deepEqual(sudo('risky-command', ['logging', 'logs']), ['T1548.003', 'T1685', 'T1685.006']);
 });
 
 test('every rule is mapped, every technique is named, and IDs are well formed', () => {

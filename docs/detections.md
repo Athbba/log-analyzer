@@ -23,6 +23,7 @@ out from the finding itself ([ADR-0017](adr/0017-attack-labels.md)).
 | [New key](#new-key) | a login with an SSH key the user never used | low; medium from a network that is new too; high after a break-in to the account |
 | [Unusual hour](#unusual-hour) | a login in the night window | low |
 | [Account change](#account-change) | a new user, or a user given admin rights | low, medium, or high if made from a breached session |
+| [Sudo abuse](#sudo-abuse) | wrong sudo passwords, commands sudo refused, risky commands | low or medium; medium after a suspicious login, high in a session that broke in |
 | [Log tampering](#log-tampering) | lines removed from or spliced into the log, truncation | low (gaps, NULs), medium (time going back), high (truncation) |
 
 | Rule (`rule` in JSON) | ATT&CK techniques |
@@ -35,6 +36,7 @@ out from the finding itself ([ADR-0017](adr/0017-attack-labels.md)).
 | `new-key` | T1098.004, T1078.003 |
 | `unusual-hour` | T1078.003 |
 | `account-change` | T1136.001 for a new account, T1098.007 for admin rights (both when a new account gets them) |
+| `sudo-abuse` | T1548.003, with T1110.001 for wrong passwords, T1003.008 for reading password hashes, T1685 for stopping the logging, T1685.006 for destroying logs |
 | `log-tampering` | T1685.006 |
 
 **Sources.** Rules that count attempts count them per *source*: an IPv4
@@ -289,6 +291,55 @@ effect is the same weaker attribution. sudo's JSON log format would remove the
 ambiguity.
 
 **ATT&CK:** [T1136.001 Create Account: Local Account](https://attack.mitre.org/techniques/T1136/001/) when the account is new, [T1098.007 Account Manipulation: Additional Local or Domain Groups](https://attack.mitre.org/techniques/T1098/007/) when it gets admin rights (`adminGroups`), both for a backdoor account created straight into `sudo`.
+
+## Sudo abuse
+
+**Looks for** someone on the server trying to get root's rights, or using them
+for what attackers do next ([ADR-0027](adr/0027-sudo-abuse.md)). Three signs,
+each its own finding (`kind`):
+
+- **wrong-password** (medium): `wrongPasswords` (6) or more wrong sudo
+  passwords. sudo asks three times, so that is two failed commands. Someone who
+  got in with a stolen key doesn't know the password. The finding also says what
+  sudo ran next, because the last guess may have been right.
+- **not-allowed** (low): sudo refused because the user has no rights, or not to
+  that command. A service account such as `www-data` here can mean a hole in a
+  web application.
+- **risky-command** (low): sudo ran a command that reads password hashes
+  (`/etc/shadow`), stops the logging (rsyslog, journald, auditd), or removes or
+  overwrites the main logs. The list is in
+  [sudo-risk.js](../src/core/sudo-risk.js).
+
+**Severity** depends mostly on the session. If one of the user's SSH sessions
+open at the time began with a suspicious login (a medium new source, new key or
+possible breach), the first sign of any kind is medium. If it broke in (as for
+[New key](#new-key)), it is high.
+
+**Reads** the lines sudo writes for each command: `<user> : <reason> ; TTY=… ;
+PWD=… ; USER=… ; COMMAND=…`, where the reason is there only if it refused.
+Signs of one kind, by one user on one server, each within `window` (10 minutes)
+of the one before, are one finding.
+
+**Tuning:** `sudoAbuse.wrongPasswords`, `.window`, `.ignoreUsers` (for example a
+monitoring agent whose sudo rule is missing), `.enabled`.
+
+**False positives:** someone who forgot their password, at medium; new
+colleagues without sudo rights, misconfigured agents, and admins who really do
+read `/etc/shadow` or clean up logs, at low. In the corpus, 46 of 51 attacks are
+found: all 17 after a break-in at high, 15 of 20 guesses with a stolen key at
+medium, and all 14 from a web shell at low. Against them are 25 harmless
+findings, 8 of them medium (forgotten passwords).
+
+**Misses:** fewer than six wrong passwords when the login itself was not
+suspicious (4 of the 5 missed; the fifth was wiped from the log), and wrong
+passwords followed by the right one within one command, which sudo doesn't
+report. A root shell (`sudo -i`, `sudo su`) is not reported, because admins open
+them all day, and nothing done in it is logged. Risky commands are recognized by
+their text, so a script, a wildcard, or a very long command (sudo splits its log
+line) hides them. Tested with the original sudo; other implementations, such as
+sudo-rs, may word their refusals differently.
+
+**ATT&CK:** [T1548.003 Abuse Elevation Control Mechanism: Sudo and Sudo Caching](https://attack.mitre.org/techniques/T1548/003/) for all of it, with [T1110.001 Brute Force: Password Guessing](https://attack.mitre.org/techniques/T1110/001/) for wrong passwords, [T1003.008 OS Credential Dumping: /etc/passwd and /etc/shadow](https://attack.mitre.org/techniques/T1003/008/), [T1685 Disable or Modify Tools](https://attack.mitre.org/techniques/T1685/) for stopping the logging, and [T1685.006 Clear Linux or Mac System Logs](https://attack.mitre.org/techniques/T1685/006/).
 
 ## Log tampering
 

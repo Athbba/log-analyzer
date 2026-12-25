@@ -14,16 +14,19 @@ export const TECHNIQUES = /** @type {const} */ ({
   'T1110.001': { name: 'Brute Force: Password Guessing', tactics: ['Credential Access'] },
   'T1110.003': { name: 'Brute Force: Password Spraying', tactics: ['Credential Access'] },
   'T1078.003': { name: 'Valid Accounts: Local Accounts', tactics: ['Stealth', 'Persistence', 'Privilege Escalation', 'Initial Access'] },
+  'T1548.003': { name: 'Abuse Elevation Control Mechanism: Sudo and Sudo Caching', tactics: ['Privilege Escalation'] },
+  'T1003.008': { name: 'OS Credential Dumping: /etc/passwd and /etc/shadow', tactics: ['Credential Access'] },
   'T1021.004': { name: 'Remote Services: SSH', tactics: ['Lateral Movement'] },
   'T1136.001': { name: 'Create Account: Local Account', tactics: ['Persistence'] },
   'T1098.004': { name: 'Account Manipulation: SSH Authorized Keys', tactics: ['Persistence', 'Privilege Escalation'] },
   'T1098.007': { name: 'Account Manipulation: Additional Local or Domain Groups', tactics: ['Persistence', 'Privilege Escalation'] },
+  'T1685': { name: 'Disable or Modify Tools', tactics: ['Defense Impairment'] },
   'T1685.006': { name: 'Disable or Modify Tools: Clear Linux or Mac System Logs', tactics: ['Defense Impairment'] },
 });
 
 /** @typedef {keyof typeof TECHNIQUES} TechniqueId */
 
-/** @type {Record<Exclude<Finding['rule'], 'account-change'>, TechniqueId[]>} */
+/** @type {Record<Exclude<Finding['rule'], 'account-change' | 'sudo-abuse'>, TechniqueId[]>} */
 const BY_RULE = {
   'brute-force': ['T1110.001'],
   // Guessing, then a login with an account that works.
@@ -35,6 +38,9 @@ const BY_RULE = {
   'new-key': ['T1098.004', 'T1078.003'],
   'log-tampering': ['T1685.006'],
 };
+
+/** @type {[import('../types.js').SudoRisk, TechniqueId][]} */
+const BY_RISK = [['credentials', 'T1003.008'], ['logging', 'T1685'], ['logs', 'T1685.006']];
 
 /**
  * The ATT&CK techniques a finding is evidence of.
@@ -48,6 +54,10 @@ export function techniquesFor(finding) {
     ids = [];
     if (finding.created) ids.push('T1136.001');
     if (finding.privilegedGroups.length > 0) ids.push('T1098.007');
+  } else if (finding.rule === 'sudo-abuse') {
+    ids = ['T1548.003'];
+    if (finding.kind === 'wrong-password') ids.push('T1110.001');
+    for (const [risk, id] of BY_RISK) if (finding.risks.includes(risk)) ids.push(id);
   } else {
     // `rule` comes back from stored JSON too: own keys only, so `constructor`
     // or `toString` can't pull in an inherited property.
