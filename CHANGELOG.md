@@ -17,6 +17,10 @@ request; [SPEC.md](SPEC.md) has the acceptance criteria and
   and commands that read password hashes, stop the logging or destroy logs.
   Medium in a session that began with a suspicious login, high in one that broke
   in ([ADR-0027](docs/adr/0027-sudo-abuse.md)).
+- New rule, `slow-guessing`: a few guesses at a time over a whole day, by one
+  source or at one account, that stay under the other rules' limits. Medium when
+  aimed at accounts people log in to, high once the guesser logs in
+  ([ADR-0029](docs/adr/0029-slow-guessing.md)).
 - `account-change` also reports deleted users, and changed passwords, UIDs and
   login shells. Medium for UID 0, root's password and a shell for an account that
   had none, high after a break-in; people's own password changes are left out
