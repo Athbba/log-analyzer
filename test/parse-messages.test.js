@@ -42,9 +42,30 @@ test('sudo: the user is read from the start of the message, and only from comman
     const event = at(`sudo: ${message}`);
     assert.deepEqual(event?.type === 'sudo' && [event.user, event.command], [user, '/usr/bin/id -u']);
   }
-  for (const message of [`bad alice : ${command}`, `alice : command not allowed ; ${command}`, 'alice : TTY=pts/0 ; PWD=/root ; USER=root']) {
+  for (const message of [`bad alice : ${command}`, `alice : a password is required ; ${command}`, 'alice : TTY=pts/0 ; PWD=/root ; USER=root']) {
     assert.equal(at(`sudo: ${message}`), null, message);
   }
+});
+
+test('sudo refusals: who, why, how many wrong passwords, and for which command', () => {
+  const rest = 'TTY=pts/0 ; PWD=/root ; USER=root ; COMMAND=/usr/bin/id -u';
+  /** @param {string} message */
+  const refusal = (message) => {
+    const e = at(`sudo: ${message}`);
+    return e?.type === 'sudo-refused' ? [e.user, e.action, e.count, e.command] : e;
+  };
+  for (const [why, action, count] of /** @type {const} */ ([
+    ['1 incorrect password attempt', 'wrong-password', 1], ['3 incorrect password attempts', 'wrong-password', 3],
+    ['user NOT in sudoers', 'not-allowed', 1], ['user NOT authorized on host', 'not-allowed', 1], ['command not allowed', 'not-allowed', 1],
+  ])) {
+    assert.deepEqual(refusal(`   alice : ${why} ; ${rest}`), ['alice', action, count, '/usr/bin/id -u'], why);
+    for (const start of ['HOST=web01 ; TTY=pts/0', 'PWD=/']) assert.deepEqual(refusal(`alice : ${why} ; ${start} ; COMMAND=list`), ['alice', action, count, 'list'], start);
+    assert.deepEqual(refusal(`message repeated 2 times: [   alice : ${why} ; ${rest}]`), ['alice', action, count * 2, '/usr/bin/id -u'], 'collapsed by rsyslog');
+    for (const no of [`bad alice : ${why} ; ${rest}`, `alice : ${why}`, `alice : ${why}; ${rest}`, `alice : so ${why} ; ${rest}`, `alice : ${why} ; USER=root`]) assert.equal(refusal(no), null, no);
+  }
+  assert.deepEqual(refusal('alice : command not allowed ; TTY=pts/0 ; PWD=/root ; USER=root'), ['alice', 'not-allowed', 1, ''], 'no command given');
+  for (const n of ['0', '9999999', 'x', '-1']) assert.equal(refusal(`alice : ${n} incorrect password attempts ; ${rest}`), null, n);
+  assert.equal(at(`sudo: message repeated 2 times: [ alice : ${rest}]`), null, 'only refusals are read from collapsed lines');
 });
 
 test('a key login says which key, by type and fingerprint', () => {

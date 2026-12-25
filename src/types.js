@@ -38,6 +38,14 @@
  */
 
 /**
+ * A command sudo refused to run: `count` wrong passwords, or a user who may
+ * not run it. `command` is '' if sudo logged none.
+ * @typedef {EventBase & {
+ *   type: 'sudo-refused', user: string, action: 'wrong-password' | 'not-allowed', count: number, command: string,
+ * }} SudoRefusedEvent
+ */
+
+/**
  * A line from useradd, usermod or gpasswd.
  * @typedef {EventBase & {
  *   type: 'account', program: string,
@@ -45,7 +53,7 @@
  * }} AccountEvent
  */
 
-/** @typedef {FailureEvent | SuccessEvent | LogoutEvent | SudoEvent | AccountEvent} AuthEvent */
+/** @typedef {FailureEvent | SuccessEvent | LogoutEvent | SudoEvent | SudoRefusedEvent | AccountEvent} AuthEvent */
 
 /**
  * Counters from parsing.
