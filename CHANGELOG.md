@@ -6,7 +6,7 @@ All notable changes, by milestone. The format follows
 request; [SPEC.md](SPEC.md) has the acceptance criteria and
 [docs/adr/](docs/adr/) the decisions behind them.
 
-## [Unreleased]
+## [1.1.0] - 2026-12-25
 
 ### Added
 
@@ -191,5 +191,6 @@ codes and JSON fields from v0.1.0 still work; everything new is additive.
   unusual hour and account change, with terminal and JSON reports and a
   synthetic sample log with an answer key.
 
+[1.1.0]: https://github.com/Athbba/log-analyzer/releases/tag/v1.1.0
 [1.0.1]: https://github.com/Athbba/log-analyzer/releases/tag/v1.0.1
 [1.0.0]: https://github.com/Athbba/log-analyzer/releases/tag/v1.0.0
