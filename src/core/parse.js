@@ -1,6 +1,6 @@
 // Turns auth.log lines into the events the detectors need: failed and
-// successful SSH logins, SSH logouts, sudo commands, and account changes (new
-// users, users added to groups). Every other line is skipped on purpose. In
+// successful SSH logins, SSH logouts, commands sudo ran or refused, and account
+// changes (new users, users added to groups). Every other line is skipped on purpose. In
 // particular the PAM "authentication failure" and "Invalid user" lines describe
 // the same attempts as the "Failed …" lines, so counting them would double up.
 //
@@ -57,9 +57,10 @@ const MAX_TRIES_RE = /^(?:error: )?maximum authentication attempts exceeded for 
 // Logged by the same sshd process as the "Accepted" line, however the session ends.
 const SESSION_CLOSED_RE = /^pam_unix\(sshd:session\): session closed for user (\S+)$/;
 
-// A command sudo ran. Refusals ("3 incorrect password attempts ; TTY=…") put
-// text before the first key, so they don't match.
+// A command sudo ran. Refusals put the reason before the first key.
 const SUDO_RE = /^ *(\S+) : (?:TTY|PWD)=.*? ; COMMAND=(.*)$/;
+const SUDO_REFUSED_RE = /^ *(\S+) : (?:([1-9]\d{0,5}) incorrect password attempts?|user NOT in sudoers|user NOT authorized on host|command not allowed) ; ((?:HOST|TTY|PWD)=.*)$/;
+const SUDO_COMMAND = ' ; COMMAND=';
 
 // shadow-utils account tools. adduser and addgroup are wrappers around these.
 const ACCOUNT_PROGRAMS = new Set(['useradd', 'usermod', 'gpasswd']);
@@ -247,7 +248,19 @@ function isoOffset(text) {
  */
 function sudoEvent(msg, base) {
   const m = SUDO_RE.exec(msg);
-  return m ? { type: 'sudo', ...base, user: m[1], command: m[2] } : null;
+  if (m) return { type: 'sudo', ...base, user: m[1], command: m[2] };
+
+  const repeated = REPEATED_RE.exec(msg);
+  const refused = SUDO_REFUSED_RE.exec(repeated ? repeated[2] : msg);
+  if (!refused) return null;
+  const [, user, wrongPasswords, rest] = refused;
+  const at = rest.indexOf(SUDO_COMMAND);
+  return {
+    type: 'sudo-refused', ...base, user,
+    action: wrongPasswords === undefined ? 'not-allowed' : 'wrong-password',
+    count: Number(wrongPasswords ?? 1) * Number(repeated?.[1] ?? 1),
+    command: at === -1 ? '' : rest.slice(at + SUDO_COMMAND.length),
+  };
 }
 
 /**

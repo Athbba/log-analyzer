@@ -31,7 +31,7 @@ Sep 17 08:15:01 web01 CRON[99]: pam_unix(cron:session): session opened for user 
   });
 });
 
-test('reads logouts, sudo commands and account changes, skipping refusals and shadow-group twins', async () => {
+test('reads logouts, sudo commands and account changes, skipping shadow-group twins', async () => {
   const { events } = await parse(`
 Sep  9 03:40:56 web01 sudo:   deploy : TTY=pts/1 ; PWD=/home/deploy ; USER=root ; COMMAND=/usr/sbin/useradd -m -G sudo sysupdate
 Sep  9 03:40:56 web01 sudo: pam_unix(sudo:session): session opened for user root(uid=0) by deploy(uid=1100)
@@ -48,6 +48,7 @@ Sep  9 03:50:12 web01 sshd[5452]: pam_unix(sshd:session): session closed for use
     { type: 'account', pid: 5490, line: 4, program: 'useradd', action: 'user-created', user: 'sysupdate', uid: 1101 },
     { type: 'account', pid: 5490, line: 5, program: 'useradd', action: 'group-added', user: 'sysupdate', group: 'sudo' },
     { type: 'account', pid: 5501, line: 7, program: 'gpasswd', action: 'group-added', user: 'erin', group: 'wheel' },
+    { type: 'sudo-refused', pid: null, line: 8, user: 'mallory', action: 'wrong-password', count: 3, command: '/usr/sbin/usermod -aG sudo mallory' },
     { type: 'logout', pid: 5452, line: 9, user: 'deploy' },
   ]);
 });
