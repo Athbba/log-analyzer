@@ -42,6 +42,19 @@
       "notes": "sudo refuses bob, who has no rights (low); dave gives six wrong passwords (medium), then reads the first byte of /etc/shadow (low). Newer than the committed auth.log: `npm run lab:fixture` adds it, and then `inFixture` can go."
     },
     {
+      "scenario": "accounts",
+      "ip": "172.30.0.22",
+      "inFixture": false,
+      "findings": [
+        "account-change:low",
+        "account-change:medium",
+        "account-change:low",
+        "account-change:medium",
+        "account-change:low"
+      ],
+      "notes": "dave creates a contractor (low), gives the account a login shell (medium), resets alice's password (low), gives games UID 0 (medium) and deletes the contractor (low). The contractor's first password and own password change are not reported. Newer than the committed auth.log, like the sudo scenario."
+    },
+    {
       "scenario": "spray",
       "ip": "172.30.0.88",
       "findings": [
@@ -75,7 +88,7 @@
       "id": "break-in",
       "kind": "brute force then break-in",
       "primary": "brute-force",
-      "accept": ["possible-breach"],
+      "accept": ["possible-breach", "account-change"],
       "key": "172.30.0.77",
       "from": "2026-10-17T10:46:37",
       "to": "2026-10-17T10:47:11"

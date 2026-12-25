@@ -30,6 +30,7 @@ const DEFAULT_LABELS = resolve(ROOT, 'test/fixtures/lab/labels.json');
 export const SCENARIOS = [
   { id: 'admin-work', service: 'office', script: '/scenarios/admin-work.sh' },
   { id: 'sudo', service: 'office-sudo', script: '/scenarios/sudo.sh' },
+  { id: 'accounts', service: 'office-accounts', script: '/scenarios/accounts.sh' },
   { id: 'guessing', service: 'attacker-guess', script: '/scenarios/guessing.sh' },
   { id: 'break-in', service: 'attacker-breakin', script: '/scenarios/break-in.sh' },
   { id: 'spray', service: 'attacker-spray', script: '/scenarios/spray.sh' },

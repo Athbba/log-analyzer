@@ -43,6 +43,13 @@ services:
       lab:
         ipv4_address: 172.30.0.21
 
+  # A third workstation, where dave changes accounts.
+  office-accounts:
+    <<: *client
+    networks:
+      lab:
+        ipv4_address: 172.30.0.22
+
   # Attacker running a dictionary attack against common account names.
   attacker-guess:
     <<: *client
