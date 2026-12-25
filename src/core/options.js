@@ -46,7 +46,7 @@ const EXTENDED_DEFAULTS = {
   distributed: { enabled: true, minSources: 4, minAttempts: 8, windowMs: HOUR, countInvalidUsers: false, ignoreUsers: [] },
   newSource: { enabled: true, learningMs: DAY, prefixV4: 24, prefixV6: 64, rememberMs: 90 * DAY, sharedNetworkUsers: 2 },
   newKey: { enabled: true, learningMs: DAY, rememberMs: 90 * DAY },
-  sudoAbuse: { enabled: true, wrongPasswords: 6, windowMs: 10 * MINUTE, ignoreUsers: [] }, // sudo asks three times, so two failed commands
+  sudoAbuse: { enabled: true, minGuesses: 6, windowMs: 10 * MINUTE, ignoreUsers: [] }, // sudo asks three times, so two failed commands
   tampering: { enabled: true, maxGapMs: 2 * HOUR, maxBackwardsMs: 5 * MINUTE, allowDstJumps: true },
 };
 

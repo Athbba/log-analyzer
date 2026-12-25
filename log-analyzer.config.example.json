@@ -49,7 +49,7 @@
   },
   "sudoAbuse": {
     "enabled": true,
-    "wrongPasswords": 6,
+    "minGuesses": 6,
     "window": "10m",
     "ignoreUsers": []
   },

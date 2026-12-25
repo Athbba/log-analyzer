@@ -1,7 +1,7 @@
 // Sudo abuse: someone on the server trying to get root's rights, or using them
 // for what attackers do next. Three signs, each its own finding:
 //
-// - wrong-password: `wrongPasswords` or more wrong sudo passwords. Someone who
+// - wrong-password: `minGuesses` or more wrong sudo passwords. Someone who
 //   got in with a key doesn't know the account's password. Medium.
 // - not-allowed: sudo refused because the user may not run that. Low.
 // - risky-command: a command from the short list in sudo-risk.js. Low.
@@ -60,7 +60,7 @@ function suspectIn(f) {
  * @returns {Rule}
  */
 export function createSudoAbuse(ctx) {
-  const { sudoAbuse: { enabled, wrongPasswords, windowMs, ignoreUsers }, limits, ipv6Prefix } = ctx.options;
+  const { sudoAbuse: { enabled, minGuesses, windowMs, ignoreUsers }, limits, ipv6Prefix } = ctx.options;
   /** @type {BoundedMap<string, Run>} */
   const runs = new BoundedMap('sudo-abuse: runs of refusals', limits.maxKeys, ctx.health);
   /** @type {BoundedMap<string, SuspectLogin>} */
@@ -114,7 +114,7 @@ export function createSudoAbuse(ctx) {
     /** @type {Severity | null} */
     const severity = suspectLogin ? (suspectLogin.breach ? 'high' : 'medium')
       : kind !== 'wrong-password' ? 'low'
-      : run.count >= wrongPasswords ? 'medium' : null;
+      : run.count >= minGuesses ? 'medium' : null;
 
     const grown = { time: run.time, until: run.until, count: run.count, commands: run.commands, risks: run.risks };
     /** Where it came from, as of the event that set the severity. */

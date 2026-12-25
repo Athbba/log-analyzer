@@ -205,7 +205,7 @@ test('a break-in from any address of an IPv6 /64 counts for the others', () => {
 test('it can be tuned, switched off, and told to leave an account alone', () => {
   const events = [wrong(0, 'bob'), refused(1, 'nagios'), ran(2, 'dave', '/usr/bin/cat /etc/shadow')];
   assert.deepEqual(brief(events), ['low not-allowed nagios null 1', 'low risky-command dave null 1']);
-  assert.deepEqual(brief(events, { sudoAbuse: { wrongPasswords: 3, ignoreUsers: ['nagios'] } }), ['medium wrong-password bob null 3', 'low risky-command dave null 1']);
+  assert.deepEqual(brief(events, { sudoAbuse: { minGuesses: 3, ignoreUsers: ['nagios'] } }), ['medium wrong-password bob null 3', 'low risky-command dave null 1']);
   assert.deepEqual(brief([wrong(0, 'bob'), wrong(2, 'bob')], { sudoAbuse: { windowMs: MIN } }), []);
   assert.deepEqual(brief(events, { sudoAbuse: { enabled: false } }), []);
 });

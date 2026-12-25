@@ -240,7 +240,7 @@ async function main() {
     '', '| Attempts | Attacks | Detected | Recall |', '|---|---|---|---|',
     sensitivity(outcomes, 'brute-force', 'attempts', [[3, 4], [5, 9], [10, 40]]),
     '',
-    '**Sudo abuse**, by wrong passwords given with a stolen key (default `wrongPasswords` 6; sudo asks three times per command):',
+    '**Sudo abuse**, by wrong passwords given with a stolen key (default `minGuesses` 6; sudo asks three times per command):',
     '', '| Guesses | Attacks | Detected | Recall |', '|---|---|---|---|',
     sensitivity(outcomes, 'sudo-abuse', 'guesses', [[3, 3], [6, 9], [12, 15]]),
     '',

@@ -172,7 +172,7 @@ function ruleSummary(options) {
     lines.push(`  new key          a login with an SSH key the user hasn't used before (after ${duration(newKey.learningMs)} of learning)`);
   }
   if (sudoAbuse.enabled) {
-    lines.push(`  sudo abuse       ${sudoAbuse.wrongPasswords}+ wrong sudo passwords, a command sudo refused, or a risky one; worse after a suspicious login`);
+    lines.push(`  sudo abuse       ${sudoAbuse.minGuesses}+ wrong sudo passwords, a command sudo refused, or a risky one; worse after a suspicious login`);
   }
   if (tampering.enabled) {
     lines.push(`  log tampering    no lines for ${duration(tampering.maxGapMs)}, time going back ${duration(tampering.maxBackwardsMs)}+, NUL bytes, or truncation`);

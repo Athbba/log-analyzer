@@ -173,7 +173,7 @@ const SPEC = {
   },
   sudoAbuse: {
     enabled: [bool, 'sudoAbuse.enabled'],
-    wrongPasswords: [int(1), 'sudoAbuse.wrongPasswords'],
+    minGuesses: [int(1), 'sudoAbuse.minGuesses'],
     window: [duration, 'sudoAbuse.windowMs'],
     ignoreUsers: [strings(/^\S+$/, 'usernames'), 'sudoAbuse.ignoreUsers'],
   },
@@ -291,7 +291,7 @@ export function toConfig(o, shell = SHELL_DEFAULTS) {
     },
     newKey: { enabled: o.newKey.enabled, learning: formatDuration(o.newKey.learningMs), remember: formatDuration(o.newKey.rememberMs) },
     sudoAbuse: {
-      enabled: o.sudoAbuse.enabled, wrongPasswords: o.sudoAbuse.wrongPasswords,
+      enabled: o.sudoAbuse.enabled, minGuesses: o.sudoAbuse.minGuesses,
       window: formatDuration(o.sudoAbuse.windowMs), ignoreUsers: o.sudoAbuse.ignoreUsers,
     },
     logTampering: {
