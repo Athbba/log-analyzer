@@ -362,8 +362,8 @@ function evidenceSource(f) {
     case 'unusual-hour':
       return on("e.type = 'success' AND e.ip = ? AND e.user = ? AND e.time = ?", f.ip, f.user, f.time);
     case 'account-change':
-      return on("((e.type = 'account' AND e.user = ?) OR (e.type = 'sudo' AND e.command LIKE ? ESCAPE '!')) AND e.time BETWEEN ? AND ?",
-        f.user, `%${f.user.replace(/[!%_]/g, (c) => `!${c}`)}%`, f.time - 60_000, f.time + 60_000);
+      return on("((e.type = 'account' AND e.user = ?) OR (e.type = 'sudo' AND (e.command LIKE ? ESCAPE '!' OR (e.user = ? AND e.command LIKE '%passwd%')))) AND e.time BETWEEN ? AND ?",
+        f.user, `%${f.user.replace(/[!%_]/g, (c) => `!${c}`)}%`, f.by, f.time - 60_000, f.time + 60_000);
     case 'sudo-abuse':
       if (f.kind === 'risky-command') {
         return on("e.type = 'sudo' AND e.user = ? AND e.host = ? AND e.time BETWEEN ? AND ?", f.user, f.host, f.time, f.until);

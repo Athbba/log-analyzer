@@ -121,10 +121,13 @@ export const EVIDENCE_COUNT_CAP = 10_000;
 export function incidentSummary(db, id, maxUsers = 20) {
   // Account changes and sudo abuse map to techniques by what happened, so those
   // facts come along; every other rule maps by name alone. At most a few dozen rows.
-  const kinds = /** @type {{ rule: string, created: number | null, privileged: number | null, kind: string | null, risks: string | null }[]} */ (db.prepare(
+  const kinds = /** @type {{ rule: string, created: number | null, privileged: number | null, deleted: number | null, password: string | null, manipulated: number, kind: string | null, risks: string | null }[]} */ (db.prepare(
     `SELECT DISTINCT rule,
        CASE WHEN rule = 'account-change' THEN json_extract(data, '$.created') END AS created,
        CASE WHEN rule = 'account-change' THEN json_array_length(data, '$.privilegedGroups') > 0 END AS privileged,
+       CASE WHEN rule = 'account-change' THEN json_extract(data, '$.deleted') END AS deleted,
+       CASE WHEN rule = 'account-change' THEN json_extract(data, '$.password') END AS password,
+       rule = 'account-change' AND (json_type(data, '$.uidFrom') IS NOT NULL OR json_type(data, '$.shell') IS NOT NULL) AS manipulated,
        CASE WHEN rule = 'sudo-abuse' THEN json_extract(data, '$.kind') END AS kind,
        CASE WHEN rule = 'sudo-abuse' THEN json_extract(data, '$.risks') END AS risks
      FROM findings WHERE incident = ?`).all(id));
@@ -132,7 +135,7 @@ export function incidentSummary(db, id, maxUsers = 20) {
   /** @type {Map<string, { id: string, name: string }>} */
   const techniques = new Map();
   for (const k of kinds) {
-    const finding = /** @type {Finding} */ (/** @type {unknown} */ ({ rule: k.rule, created: Boolean(k.created), privilegedGroups: k.privileged ? [''] : [], kind: k.kind, risks: JSON.parse(k.risks ?? '[]') }));
+    const finding = /** @type {Finding} */ (/** @type {unknown} */ ({ rule: k.rule, created: Boolean(k.created), privilegedGroups: k.privileged ? [''] : [], deleted: Boolean(k.deleted), password: k.password, ...(k.manipulated && { uidFrom: 0 }), kind: k.kind, risks: JSON.parse(k.risks ?? '[]') }));
     for (const t of techniquesFor(finding)) techniques.set(t.id, t);
   }
 

@@ -223,3 +223,36 @@ test('sudo abuse, from the log to the report, the stored evidence and the dashbo
   assert.deepEqual(techniques.map((x) => x.id).filter((x) => /^T1(548|003|685)/.test(x)), ['T1003.008', 'T1548.003', 'T1685.006']);
   assert.ok(incidentSummary(store.db, rows[0].incident).techniques.some((x) => x.id === 'T1110.001'));
 });
+
+test('account changes, from the log to the stored evidence and the dashboard summary', (t) => {
+  const file = tempDb(t);
+  const at = (/** @type {string} */ time, /** @type {string} */ text) => `Sep  8 ${time} web01 ${text}`;
+  const sudo = (/** @type {string} */ time, /** @type {string} */ user, /** @type {string} */ command) => at(time, `sudo: ${user} : TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=${command}`);
+  const login = (/** @type {string} */ time, /** @type {string} */ user, /** @type {string} */ ip, /** @type {number} */ pid) => at(time, `sshd[${pid}]: Accepted password for ${user} from ${ip} port 40000 ssh2`);
+  const log = [
+    login('09:00:00', 'dave', '10.0.1.5', 1),
+    sudo('09:01:00', 'dave', '/usr/bin/passwd'), // 2: root's
+    at('09:01:10', 'passwd[10]: pam_unix(passwd:chauthtok): password changed for root'),
+    login('09:30:00', 'erin', '10.0.1.9', 2),
+    sudo('09:31:00', 'erin', '/usr/sbin/userdel bob'), // 5
+    at('09:31:00', "userdel[11]: delete user 'bob'"),
+    login('10:00:00', 'carol', '10.0.1.7', 3),
+    sudo('10:01:00', 'carol', '/usr/sbin/usermod -u 0 -o -s /bin/bash <b>x</b>'), // 8
+    at('10:01:00', "usermod[12]: change user '<b>x</b>' UID from '5' to '0'"),
+    at('10:01:00', "usermod[12]: change user '<b>x</b>' shell from '/usr/sbin/nologin' to '/bin/bash'"),
+  ];
+  const run = (/** @type {string[]} */ ...args) => spawnSync(process.execPath, [BIN, '-', '--year', '2026', ...args], { input: `${log.join('\n')}\n`, encoding: 'utf8' });
+  assert.match(run().stdout, /account change {3}UID of <b>x<\/b> changed from 5 to 0 \(same as root\); login shell of <b>x<\/b> changed from \/usr\/sbin\/nologin to \/bin\/bash/);
+  run('--json', '--db', file);
+  const store = openStore(file, { readOnly: true });
+  t.after(() => store.close());
+  const rows = /** @type {any[]} */ (store.db.prepare("SELECT incident, severity, ip, data FROM findings WHERE rule = 'account-change' ORDER BY time").all());
+  assert.deepEqual(rows.map((r) => [
+    r.severity, r.ip, evidence(store.db, 1, JSON.parse(r.data)).map((l) => l.line),
+    incidentSummary(store.db, r.incident).techniques.map((x) => x.id).filter((id) => /^T1(098|531|136)/.test(id)),
+  ]), [
+    ['medium', '10.0.1.5', [2, 3], ['T1098']],
+    ['low', '10.0.1.9', [5, 6], ['T1531']],
+    ['medium', '10.0.1.7', [8, 9, 10], ['T1098']],
+  ]);
+});

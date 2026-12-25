@@ -275,12 +275,27 @@ flagged; windows can wrap midnight (`22-6`).
 
 ## Account change
 
-**Looks for** a new user, or a user added to an admin group (`sudo`, `wheel`,
-`admin`), from the lines `useradd`, `usermod` and `gpasswd` write. The tools
+**Looks for** changes to user accounts, from the lines the account tools write
+([ADR-0028](adr/0028-more-account-changes.md)):
+
+| Change | Tools | Severity |
+|---|---|---|
+| new user | `useradd`, `adduser` | low; medium with UID 0 or in an admin group |
+| added to an admin group (`sudo`, `wheel`, `admin`) | `usermod`, `gpasswd` | medium |
+| UID changed | `usermod -u` | low; medium to 0, the same as root |
+| login shell changed | `usermod -s`, `chsh` | low; medium from `nologin` or `false` to a real shell |
+| password changed, locked or unlocked | `passwd`, `chpasswd`, `usermod` | low; medium for root's, unless locked |
+| user deleted | `userdel`, `deluser` | low |
+| any of these from an IP that had broken in | | high |
+
+Not reported: people changing their own password or shell, unless from an IP
+that had broken in; the password set within ten minutes of creating a user; and
+additions to other groups.
+
+The tools
 don't log who ran them or from where, so the rule works it out: the `sudo`
 line that ran the tool names the user, and that user's SSH sessions open at the
-time give the IP. High when one of those IPs had broken in (a high possible
-breach); medium for admin rights or UID 0; low for a plain new user.
+time give the IP. "Broken in" means a high possible breach from one of those IPs.
 
 **Tuning:** `accountChange.adminGroups` (`--admin-groups`).
 
@@ -288,9 +303,16 @@ breach); medium for admin rights or UID 0; low for a plain new user.
 session is a candidate. sudo's `PWD=` is user-controlled and precedes
 `COMMAND=`, so a directory named `x ; COMMAND=…` can disguise the command; the
 effect is the same weaker attribution. sudo's JSON log format would remove the
-ambiguity.
+ambiguity. A password changed from a root shell while its owner is logged in
+looks like the owner's own change. `chsh` doesn't log the old shell, so a
+service account opened with it is only low. `passwd -l` and `-u` are logged like
+a new password. Editing `/etc/passwd` directly leaves no line.
 
-**ATT&CK:** [T1136.001 Create Account: Local Account](https://attack.mitre.org/techniques/T1136/001/) when the account is new, [T1098.007 Account Manipulation: Additional Local or Domain Groups](https://attack.mitre.org/techniques/T1098/007/) when it gets admin rights (`adminGroups`), both for a backdoor account created straight into `sudo`.
+**False positives:** at medium, an admin setting root's password or giving a
+service account a shell. The low ones are a record of admin work, not a claim
+that something is wrong.
+
+**ATT&CK:** [T1136.001 Create Account: Local Account](https://attack.mitre.org/techniques/T1136/001/) when the account is new, [T1098.007 Account Manipulation: Additional Local or Domain Groups](https://attack.mitre.org/techniques/T1098/007/) when it gets admin rights (`adminGroups`), both for a backdoor account created straight into `sudo`. A changed UID, shell or password is [T1098 Account Manipulation](https://attack.mitre.org/techniques/T1098/); a deleted user or locked password is [T1531 Account Access Removal](https://attack.mitre.org/techniques/T1531/).
 
 ## Sudo abuse
 

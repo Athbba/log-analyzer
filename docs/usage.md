@@ -198,7 +198,7 @@ Rules:
   brute force      5+ failed logins from one IP within 10m
   possible breach  a login from an IP with failed logins in the previous 30m
   unusual hour     a login between 01:00 and 04:59
-  account change   a new user, or a user added to sudo/wheel/admin; high if made from an IP that broke in
+  account change   a new, deleted or changed user, or one added to sudo/wheel/admin; high if made from an IP that broke in
   password spray   6+ real accounts from one source within 1h, at most 2 tries each
   distributed      one account guessed from 4+ sources (8+ failures) within 1h
   new source       a login from a network the user hasn't logged in from before (after 24h of learning)
