@@ -143,20 +143,31 @@ try {
   const back = await browser.evaluate('document.querySelector(".back a").href');
   assert.ok(back.includes('q=198.51.100.23') && back.includes('from='));
 
+  const source = await browser.evaluate('document.querySelector(".detail-meta a").href');
+  assert.ok(source.includes('/source?') && source.includes('ip=198.51.100.23') && source.includes('from='), 'the incident links to its address');
+
   mkdirSync('reports/dashboard-ui', { recursive: true });
-  const screenshots = /** @type {[string,number,string][]} */ ([['detail-dark',1440,'dark'], ['detail-mobile',390,'dark'], ['detail-light',1440,'light']]);
-  for (const [name, width, theme] of screenshots) {
-    await browser.send('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: width < 600 });
-    await browser.send('Emulation.setEmulatedMedia', { features: [{ name:'prefers-color-scheme', value:theme }] });
-    assert.equal(await browser.evaluate('document.documentElement.scrollWidth <= innerWidth'), true, `${name} has no page overflow`);
-    const shot = await browser.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
-    writeFileSync(`reports/dashboard-ui/${name}.png`, Buffer.from(shot.data, 'base64'));
+  const themes = /** @type {[string,number,string][]} */ ([['dark',1440,'dark'], ['mobile',390,'dark'], ['light',1440,'light']]);
+  for (const [page, address] of [['detail', detail], ['source', source]]) {
+    await browser.navigate(address);
+    for (const [variant, width, theme] of themes) {
+      const name = `${page}-${variant}`;
+      await browser.send('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: width < 600 });
+      await browser.send('Emulation.setEmulatedMedia', { features: [{ name:'prefers-color-scheme', value:theme }] });
+      assert.equal(await browser.evaluate('document.documentElement.scrollWidth <= innerWidth'), true, `${name} has no page overflow`);
+      const shot = await browser.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
+      writeFileSync(`reports/dashboard-ui/${name}.png`, Buffer.from(shot.data, 'base64'));
+    }
   }
+  assert.equal(await browser.evaluate('document.querySelector("h1").textContent'), '198.51.100.23');
+  assert.equal(await browser.evaluate('document.querySelectorAll(".login-mark").length'), 1, 'its timeline marks the login');
+  assert.equal(await browser.evaluate('document.querySelector(".back a").href'), back, 'back to the same filtered list');
+  assert.deepEqual(await browser.evaluate('window.__csp'), [], 'no CSP violations on the address page');
   await browser.navigate(back);
   assert.equal(await browser.evaluate('document.querySelector("#q").value'), '198.51.100.23');
   assert.deepEqual(await browser.evaluate('window.__csp'), [], 'no CSP violations');
   assert.deepEqual(browser.errors, [], 'no browser exceptions');
-  console.log('Dashboard browser checks passed: fonts, separate tracks, pointer/keyboard range, validation recovery, filters, routing, clipboard, mobile/light/dark.');
+  console.log('Dashboard browser checks passed: fonts, separate tracks, pointer/keyboard range, validation recovery, filters, routing, address page, clipboard, mobile/light/dark.');
 } finally {
   socket?.close();
   chrome.kill();
