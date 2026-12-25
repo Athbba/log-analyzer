@@ -230,9 +230,9 @@ export function failureTrace(db, run, first, last, buckets, source = null) {
   const counts = new Array(buckets).fill(0);
   const rows = /** @type {{ bucket: number, n: number }[]} */ (db.prepare(
     `SELECT MIN(CAST((time - ?) * ? / ? AS INTEGER), ?) AS bucket, SUM(count) AS n
-     FROM events ${source === null ? '' : 'INDEXED BY events_by_source'}
-     WHERE run = ? AND type = 'failure' ${source === null ? '' : 'AND source = ?'} GROUP BY bucket`)
-    .all(first, buckets, span, buckets - 1, run, ...(source === null ? [] : [source])));
+     FROM events ${source ? 'INDEXED BY events_by_source' : ''}
+     WHERE run = ? AND type = 'failure' ${source ? 'AND source = ?' : ''} GROUP BY bucket`)
+    .all(first, buckets, span, buckets - 1, run, ...(source ? [source] : [])));
   for (const { bucket, n } of rows) if (bucket >= 0) counts[bucket] = n;
   return counts;
 }
