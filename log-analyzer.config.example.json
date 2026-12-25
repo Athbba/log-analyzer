@@ -34,6 +34,14 @@
     "countInvalidUsers": false,
     "ignoreUsers": []
   },
+  "slowGuessing": {
+    "enabled": true,
+    "minAttempts": 8,
+    "minUsers": 3,
+    "minSources": 3,
+    "window": "1d",
+    "ignoreUsers": []
+  },
   "newSource": {
     "enabled": true,
     "learning": "1d",

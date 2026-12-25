@@ -9,7 +9,7 @@ import { evidence, evidenceCount } from '../io/store.js';
 
 export const SEVERITIES = ['high', 'medium', 'low'];
 export const RULES = [
-  'brute-force', 'password-spray', 'distributed-brute-force', 'possible-breach',
+  'brute-force', 'password-spray', 'distributed-brute-force', 'slow-guessing', 'possible-breach',
   'new-source', 'new-key', 'unusual-hour', 'account-change', 'sudo-abuse', 'log-tampering',
 ];
 
@@ -119,9 +119,9 @@ export const EVIDENCE_COUNT_CAP = 10_000;
  * @param {number} [maxUsers]
  */
 export function incidentSummary(db, id, maxUsers = 20) {
-  // Account changes and sudo abuse map to techniques by what happened, so those
+  // Account changes, sudo abuse and slow guessing map to techniques by what happened, so those
   // facts come along; every other rule maps by name alone. At most a few dozen rows.
-  const kinds = /** @type {{ rule: string, created: number | null, privileged: number | null, deleted: number | null, password: string | null, manipulated: number, kind: string | null, risks: string | null }[]} */ (db.prepare(
+  const kinds = /** @type {{ rule: string, created: number | null, privileged: number | null, deleted: number | null, password: string | null, manipulated: number, kind: string | null, risks: string | null, sprayed: number }[]} */ (db.prepare(
     `SELECT DISTINCT rule,
        CASE WHEN rule = 'account-change' THEN json_extract(data, '$.created') END AS created,
        CASE WHEN rule = 'account-change' THEN json_array_length(data, '$.privilegedGroups') > 0 END AS privileged,
@@ -129,13 +129,14 @@ export function incidentSummary(db, id, maxUsers = 20) {
        CASE WHEN rule = 'account-change' THEN json_extract(data, '$.password') END AS password,
        rule = 'account-change' AND (json_type(data, '$.uidFrom') IS NOT NULL OR json_type(data, '$.shell') IS NOT NULL) AS manipulated,
        CASE WHEN rule = 'sudo-abuse' THEN json_extract(data, '$.kind') END AS kind,
-       CASE WHEN rule = 'sudo-abuse' THEN json_extract(data, '$.risks') END AS risks
+       CASE WHEN rule = 'sudo-abuse' THEN json_extract(data, '$.risks') END AS risks,
+       rule = 'slow-guessing' AND json_array_length(data, '$.users') > 2 AS sprayed
      FROM findings WHERE incident = ?`).all(id));
   const rules = RULES.filter((r) => kinds.some((k) => k.rule === r));
   /** @type {Map<string, { id: string, name: string }>} */
   const techniques = new Map();
   for (const k of kinds) {
-    const finding = /** @type {Finding} */ (/** @type {unknown} */ ({ rule: k.rule, created: Boolean(k.created), privilegedGroups: k.privileged ? [''] : [], deleted: Boolean(k.deleted), password: k.password, ...(k.manipulated && { uidFrom: 0 }), kind: k.kind, risks: JSON.parse(k.risks ?? '[]') }));
+    const finding = /** @type {Finding} */ (/** @type {unknown} */ ({ rule: k.rule, created: Boolean(k.created), privilegedGroups: k.privileged ? [''] : [], deleted: Boolean(k.deleted), password: k.password, ...(k.manipulated && { uidFrom: 0 }), kind: k.kind, risks: JSON.parse(k.risks ?? '[]'), users: k.sprayed ? [0, 0, 0] : [] }));
     for (const t of techniquesFor(finding)) techniques.set(t.id, t);
   }
 

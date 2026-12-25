@@ -39,7 +39,7 @@ const ACCOUNTS = ['alice', 'bob', 'carol', 'dave', 'deploy', 'backup', 'www-data
 test('spray: one guess at each of six real accounts, slowly enough to stay under brute force', () => {
   // One guess every 3 minutes: never 5 in 10 minutes, so brute force stays quiet.
   const events = ACCOUNTS.slice(0, 6).map((u, i) => fail('198.51.100.7', u, i * 3));
-  assert.deepEqual(run(events), ['password-spray medium 198.51.100.7']);
+  assert.deepEqual(run(events), ['slow-guessing low 198.51.100.7', 'password-spray medium 198.51.100.7'], 'slow guessing until it is a spray');
 });
 
 test('spray: five accounts is below the default; minUsers is tunable', () => {

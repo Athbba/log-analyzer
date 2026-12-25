@@ -1,7 +1,7 @@
 // The networks each user logs in from, shared by the rules that ask whether a
 // source is a user's own: new-source (a login from anywhere else), new-key (a
 // new key matters more from there) and distributed-brute-force (failures from
-// there are seldom an attacker's). The engine adds each login after the rules
+// there are seldom an attacker's) and slow-guessing (which leaves them out). The engine adds each login after the rules
 // have seen it.
 //
 // A network is a prefix (`newSource.prefixV4` and `prefixV6`), known until
@@ -58,6 +58,17 @@ export class KnownNetworks {
   }
 
   /**
+   * Whether enough other users log in from around `ip` for it to be the
+   * organisation's own network.
+   * @param {string} user
+   * @param {string} ip
+   */
+  isShared(user, ip) {
+    const { sharedNetworkUsers } = this.options;
+    return sharedNetworkUsers > 0 && this.othersAt(user, ip) >= sharedNetworkUsers;
+  }
+
+  /**
    * How a login from `ip` compares with where the user logged in from before:
    * - `none`: nothing new. A known network, one that `sharedNetworkUsers` others
    *   use, a trusted one, or a first login, with nothing to compare with.
@@ -70,9 +81,7 @@ export class KnownNetworks {
    */
   noveltyOf(user, ip, time) {
     const known = this.of(user);
-    const { sharedNetworkUsers } = this.options;
-    const isShared = sharedNetworkUsers > 0 && this.othersAt(user, ip) >= sharedNetworkUsers;
-    if (known.length === 0 || this.has(user, ip, time) || isShared || this.#isTrusted(ip)) return 'none';
+    if (known.length === 0 || this.has(user, ip, time) || this.isShared(user, ip) || this.#isTrusted(ip)) return 'none';
     return isPrivate(ip) && known.some((network) => isPrivate(network.split('/')[0])) ? 'internal' : 'external';
   }
 

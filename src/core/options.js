@@ -44,6 +44,7 @@ const EXTENDED_DEFAULTS = {
   typoAttempts: 2, // as for spraying: once or twice is a typo
   spray: { enabled: true, minUsers: 6, windowMs: HOUR, maxAttemptsPerUser: 2, countInvalidUsers: false },
   distributed: { enabled: true, minSources: 4, minAttempts: 8, windowMs: HOUR, countInvalidUsers: false, ignoreUsers: [] },
+  slowGuessing: { enabled: true, minAttempts: 8, minUsers: 3, minSources: 3, windowMs: DAY, ignoreUsers: [] },
   newSource: { enabled: true, learningMs: DAY, prefixV4: 24, prefixV6: 64, rememberMs: 90 * DAY, sharedNetworkUsers: 2 },
   newKey: { enabled: true, learningMs: DAY, rememberMs: 90 * DAY },
   sudoAbuse: { enabled: true, minGuesses: 6, windowMs: 10 * MINUTE, ignoreUsers: [] }, // sudo asks three times, so two failed commands
@@ -61,13 +62,14 @@ export const SEVERITIES = ['high', 'medium', 'low'];
  * @returns {ResolvedOptions}
  */
 export function resolveOptions(options = {}) {
-  const { limits = {}, spray = {}, distributed = {}, newSource = {}, newKey = {}, sudoAbuse = {}, tampering = {}, ...rest } = options;
+  const { limits = {}, spray = {}, distributed = {}, slowGuessing = {}, newSource = {}, newKey = {}, sudoAbuse = {}, tampering = {}, ...rest } = options;
   return {
     ...DEFAULTS,
     ...EXTENDED_DEFAULTS,
     ...definedOnly(rest),
     spray: { ...EXTENDED_DEFAULTS.spray, ...definedOnly(spray) },
     distributed: { ...EXTENDED_DEFAULTS.distributed, ...definedOnly(distributed) },
+    slowGuessing: { ...EXTENDED_DEFAULTS.slowGuessing, ...definedOnly(slowGuessing) },
     newSource: { ...EXTENDED_DEFAULTS.newSource, ...definedOnly(newSource) },
     newKey: { ...EXTENDED_DEFAULTS.newKey, ...definedOnly(newKey) },
     sudoAbuse: { ...EXTENDED_DEFAULTS.sudoAbuse, ...definedOnly(sudoAbuse) },

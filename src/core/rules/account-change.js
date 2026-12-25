@@ -1,26 +1,29 @@
 // Account change: a new or deleted user, a user added to an admin group, or a
-// changed password, UID or login shell. The account tools don't log who ran them, so the source IP is worked out: the sudo line
-// that ran the tool names the user, and that user's SSH sessions open at the
-// time give the IP. With no sudo line (a root shell), every open session is a
-// candidate. High when a candidate IP had already broken in (a high-severity
-// possible breach); otherwise medium for what gives root or opens a closed
+// changed password, UID or login shell. The account tools don't log who ran
+// them, so the source IP is worked out: the sudo line that ran the tool names
+// the user, and that user's SSH sessions open at the time give the IP. With no
+// sudo line (a root shell), every open session is a candidate. High when a
+// candidate IP had already broken in (a high-severity possible breach, or slow
+// guessing that got in); otherwise medium for what gives root or opens a closed
 // account, low for the rest. People changing their own password or shell are
 // not reported, unless from an IP that broke in (docs/adr/0028).
 //
 // State: sudo lines from the last minute, the tool runs of
 // the last minute (useradd -G logs the user and each group on separate lines),
-// high-severity breaches per IP, and recent changes that a breach escalated
+// break-ins per IP, and recent changes that a breach escalated
 // after the fact could still affect.
 
 import { BoundedMap, TimeWindow } from '../bounded.js';
+import { breachIn } from '../breach.js';
 
 /** @typedef {import('../../types.js').AuthEvent} AuthEvent */
 /** @typedef {import('../../types.js').SudoEvent} SudoEvent */
 /** @typedef {import('../../types.js').AccountEvent} AccountEvent */
-/** @typedef {import('../../types.js').PossibleBreachFinding} PossibleBreachFinding */
+/** @typedef {import('../../types.js').Finding} Finding */
 /** @typedef {import('../../types.js').AccountChangeFinding} AccountChangeFinding */
 /** @typedef {import('../engine.js').RuleContext} RuleContext */
 /** @typedef {import('../engine.js').Rule} Rule */
+/** @typedef {import('../breach.js').Breach & { attempts: number, finding: Finding }} BreakIn */
 
 const MINUTE = 60_000;
 // adduser prompts for a password and details, so allow for a slow typist.
@@ -61,8 +64,8 @@ export function createAccountChange(ctx) {
   const sudo = new TimeWindow('account-change: sudo lines', limits.maxKeys, ctx.health);
   /** @type {BoundedMap<string, Change>} */
   const changes = new BoundedMap('account-change: tool runs', limits.maxKeys, ctx.health);
-  /** High-severity possible breaches per IP, oldest first. */
-  /** @type {BoundedMap<string, PossibleBreachFinding[]>} */
+  /** Break-ins per IP, oldest first, by the finding that reported each. */
+  /** @type {BoundedMap<string, BreakIn[]>} */
   const breaches = new BoundedMap('account-change: breached IPs', limits.maxKeys, ctx.health);
   /** Changes a breach escalated after the fact could still affect. */
   /** @type {TimeWindow<Change>} */
@@ -70,12 +73,12 @@ export function createAccountChange(ctx) {
   let nextSweep = -Infinity;
 
   /**
-   * The most recent high-severity breach from any of `ips` at or before `time`.
+   * The most recent break-in from any of `ips` at or before `time`.
    * @param {string[]} ips
    * @param {number} time
    */
   function breachBefore(ips, time) {
-    /** @type {PossibleBreachFinding | undefined} */
+    /** @type {BreakIn | undefined} */
     let latest;
     for (const ip of ips) {
       for (const b of breaches.get(ip) ?? []) {
@@ -220,14 +223,17 @@ export function createAccountChange(ctx) {
     },
 
     onFinding(finding) {
-      if (finding.rule !== 'possible-breach' || finding.severity !== 'high') return;
-      const list = breaches.touch(finding.ip, () => []);
-      if (list.includes(finding)) return;
-      list.push(finding);
+      // Any break-in after faster guessing is also a possible breach.
+      if (finding.rule !== 'possible-breach' && finding.rule !== 'slow-guessing') return;
+      const breach = breachIn(finding);
+      if (!breach) return;
+      const list = breaches.touch(breach.ip, () => []);
+      if (list.some((b) => b.finding === finding)) return;
+      list.push({ ...breach, attempts: finding.attempts, finding });
       list.sort((a, b) => a.time - b.time);
       // A breach that became high after the fact escalates changes made since.
       for (const change of recent) {
-        if (change.time >= finding.time && change.sessionIps.includes(finding.ip)) evaluate(change);
+        if (change.time >= breach.time && change.sessionIps.includes(breach.ip)) evaluate(change);
       }
     },
 

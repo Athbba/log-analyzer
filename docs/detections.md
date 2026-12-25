@@ -18,6 +18,7 @@ out from the finding itself ([ADR-0017](adr/0017-attack-labels.md)).
 | [Brute force](#brute-force) | many failed logins from one source in a short time | medium; high if that source logs in |
 | [Password spray](#password-spray) | many real accounts tried a few times each from one source | medium; high on a login as one of them |
 | [Distributed brute force](#distributed-brute-force) | one account guessed from many sources | medium (low from the account's own networks); high on a login from one of them |
+| [Slow guessing](#slow-guessing) | guesses too few or too far apart for the three above, over a day | medium when aimed at accounts in use, otherwise low; high on a login by the guesser |
 | [Possible breach](#possible-breach) | a login from a source that just failed | low; high after 5+ failures or a brute force |
 | [New source](#new-source) | a login from a network the user never used | low for keys and between internal networks, medium for passwords |
 | [New key](#new-key) | a login with an SSH key the user never used | low; medium from a network that is new too; high after a break-in to the account |
@@ -31,6 +32,7 @@ out from the finding itself ([ADR-0017](adr/0017-attack-labels.md)).
 | `brute-force` | T1110.001 |
 | `password-spray` | T1110.003 |
 | `distributed-brute-force` | T1110.001 |
+| `slow-guessing` | T1110.001, or T1110.003 when it tried more than two accounts |
 | `possible-breach` | T1110.001, T1078.003 |
 | `new-source` | T1078.003, T1021.004 |
 | `new-key` | T1098.004, T1078.003 |
@@ -45,7 +47,7 @@ An IPv6 attacker usually controls a whole /64 and could otherwise use a fresh
 address for every guess. Incidents group findings by the same source.
 
 **Trusted networks.** `trustedNetworks` lists CIDRs (for example
-`["10.0.0.0/8"]`) that the spray, distributed and new-source rules never
+`["10.0.0.0/8"]`) that the spray, distributed, slow-guessing and new-source rules never
 report. The new-key rule still reports a new key from them, at low severity.
 Brute force and possible breach still apply to them: an internal
 machine hammering passwords is worth knowing about.
@@ -79,11 +81,11 @@ a brute force ([ADR-0022](adr/0022-fewer-false-alerts.md)). 0 counts them all.
 `bruteForce.typoAttempts`;
 also `--threshold` and `--window` on the command line.
 
-**False positives:** none in the corpus. A misconfigured client retrying a wrong
-password; someone who mistypes five times.
+**False positives:** someone who mistypes five times and gives up (4 in the
+corpus); a misconfigured client retrying a wrong password.
 
 **Misses:** attacks slower than the threshold allows (3–4 guesses per 10
-minutes); the password-spray and distributed rules cover the slow variants.
+minutes). The rules below cover the slow variants.
 
 **ATT&CK:** [T1110.001 Brute Force: Password Guessing](https://attack.mitre.org/techniques/T1110/001/). Many guesses at one account from one source.
 
@@ -111,8 +113,9 @@ within `window` of the last guess.
 **False positives:** none in the corpus. Conceivable: a script testing one
 password against many service accounts.
 
-**Misses:** sprays of 3–5 accounts (0 of 14 caught in the corpus); lowering
-`minUsers` catches them at the risk of the office-NAT pattern.
+**Misses:** sprays of 3–5 accounts (0 of 14 caught in the corpus). With [slow
+guessing](#slow-guessing), 10 of them are reported anyway; lowering `minUsers`
+catches more, at the risk of the office-NAT pattern.
 
 **ATT&CK:** [T1110.003 Brute Force: Password Spraying](https://attack.mitre.org/techniques/T1110/003/). One or two guesses each at many accounts, to stay under lockouts.
 
@@ -142,9 +145,57 @@ is not, and high if any of them logs in as that account within `window` plus
   the time. That is a real distributed attack, but a constant one; with
   `PermitRootLogin no`, add `root` to `ignoreUsers`.
 
-**Misses:** attacks from 2–3 sources, or with fewer than 8 attempts in all.
+**Misses:** attacks from 2–3 sources, or with fewer than 8 attempts in all. From
+3 sources, [slow guessing](#slow-guessing) finds them.
 
 **ATT&CK:** [T1110.001 Brute Force: Password Guessing](https://attack.mitre.org/techniques/T1110/001/): the same guessing, spread over many sources. ATT&CK has no separate technique for where the guesses come from.
+
+## Slow guessing
+
+**Looks for** guessing that stays under the limits above, over a whole day
+(`window`, 24 hours), from two sides:
+
+- **one source** that failed `minAttempts` (8) times, or against `minUsers` (3)
+  existing accounts other than root;
+- **one account** that failed `minAttempts` (8) times from at least `minSources`
+  (3) sources. root is left out: every scanner tries it.
+
+It has to take longer than `bruteForce.window` (10 minutes); anything faster is
+for the other rules, and what they report isn't reported again for a day. A
+finding about a source is filed under its address, one about an account under
+"user <name>".
+
+**Doesn't count:**
+
+- usernames that don't exist, though the finding says how many were tried;
+- failures from a network the user has logged in from, or that
+  `newSource.sharedNetworkUsers` (2) others have;
+- up to `bruteForce.typoAttempts` (2) failures before a login as the same user from
+  the same source, or from elsewhere within `possibleBreach.lookback` (30 minutes).
+
+**Severity:** medium when at least one account it tried is in use: someone has
+logged in to it before. A scanner's list has `mail` and `backup` on it, but not
+your users. It stays low while more of the names a source tries don't exist than
+do, and for an internal address that fails for a single account, which is mostly an
+old password in a script. High when the guesser logs in within `window` of the last
+guess: a source as an account it tried, or as anyone with a password; for one
+account, any of the sources as that account.
+
+**Tuning:** `slowGuessing.minAttempts`, `.minUsers`, `.minSources`, `.window`,
+`.ignoreUsers`, `.enabled`, and `trustedNetworks`.
+
+**False positives:** at low, scanners that keep coming back and old passwords in
+scripts (58 of the 63 in the corpus). At medium, a phone that keeps trying an old
+password from a mobile network (2), and scanners that try an account an attacker had
+logged in to (3). In the corpus, 34 of 42 slow attacks are found, and it also
+reports most of the sprays and shared attacks that are too small for the rules
+above ([ADR-0029](adr/0029-slow-guessing.md)).
+
+**Misses:** fewer than 8 guesses at one or two accounts; two sources sharing one
+account; more than a day between guesses; guessing from the user's own network. In
+the first hours of a new log nobody has logged in yet, so a real attack may be low.
+
+**ATT&CK:** [T1110.001 Brute Force: Password Guessing](https://attack.mitre.org/techniques/T1110/001/), or [T1110.003 Password Spraying](https://attack.mitre.org/techniques/T1110/003/) when it tried more than two accounts.
 
 ## Possible breach
 
@@ -210,8 +261,8 @@ moving between machines looks like.
 
 **False positives:** inherent. A user travelling, a new ISP, a new VPN exit, or
 the first few people through a new office NAT all look exactly like stolen
-credentials from the log alone. In the corpus: 28 from travel and 19 from the
-office NAT, against 24 real stolen-credential logins, all caught. None of the 47
+credentials from the log alone. In the corpus: 28 from travel and 15 from the
+office NAT, against 24 real stolen-credential logins, all caught. None of the 43
 is more than low, so none is an alert. This is why
 the rule is low or medium and never high on its own; it adds weight to an
 incident rather than being one.
@@ -240,7 +291,8 @@ without a login.
 also new for the user, by the same test as [New source](#new-source) (shared,
 trusted, and other internal networks don't count). High when the account was
 broken into in the last `limits.memory` (7 days): a high-severity possible
-breach, or a brute force, spray or distributed attack that ended in a login.
+breach, or a brute force, spray, distributed attack or slow guessing that ended in
+a login.
 
 **Tuning:** `newKey.learning`, `.remember`, `.enabled`, and `trustedNetworks`.
 
@@ -295,7 +347,8 @@ additions to other groups.
 The tools
 don't log who ran them or from where, so the rule works it out: the `sudo`
 line that ran the tool names the user, and that user's SSH sessions open at the
-time give the IP. "Broken in" means a high possible breach from one of those IPs.
+time give the IP. "Broken in" means a high possible breach from one of those IPs,
+or slow guessing that got in.
 
 **Tuning:** `accountChange.adminGroups` (`--admin-groups`).
 

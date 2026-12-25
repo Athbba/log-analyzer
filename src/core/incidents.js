@@ -12,7 +12,7 @@ import { sourceOf } from './net.js';
 /** @typedef {import('../types.js').Severity} Severity */
 
 export const RULE_ORDER = [
-  'brute-force', 'password-spray', 'distributed-brute-force', 'possible-breach',
+  'brute-force', 'password-spray', 'distributed-brute-force', 'slow-guessing', 'possible-breach',
   'new-source', 'new-key', 'unusual-hour', 'account-change', 'sudo-abuse', 'log-tampering',
 ];
 
@@ -26,7 +26,7 @@ const rank = (severity) => SEVERITIES.indexOf(severity);
  * @returns {string | null}
  */
 function subjectOf(f) {
-  if (f.rule === 'distributed-brute-force' || f.rule === 'sudo-abuse') return `user ${f.user}`;
+  if (f.rule === 'distributed-brute-force' || f.rule === 'slow-guessing' || f.rule === 'sudo-abuse') return `user ${f.user}`;
   if (f.rule === 'log-tampering') return 'the log itself';
   return null;
 }

@@ -355,6 +355,12 @@ function evidenceSource(f) {
     }
     case 'distributed-brute-force':
       return on("e.user = ? AND e.type IN ('failure', 'success') AND e.time BETWEEN ? AND ?", f.user, f.time, f.loggedIn ? f.loggedIn.time : f.until);
+    case 'slow-guessing': {
+      const until = f.loggedIn ? Math.max(f.until, f.loggedIn.time) : f.until;
+      return f.kind === 'source'
+        ? on("e.source = ? AND e.type IN ('failure', 'success') AND e.time BETWEEN ? AND ?", f.ip, f.time, until)
+        : on("e.user = ? AND e.type IN ('failure', 'success') AND e.time BETWEEN ? AND ?", f.user, f.time, until);
+    }
     case 'possible-breach':
       return on("e.ip = ? AND e.type IN ('failure', 'success') AND e.time BETWEEN ? AND ?", f.ip, f.firstFailure, f.time);
     case 'new-source':

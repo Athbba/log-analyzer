@@ -24,6 +24,7 @@ import { createNewKey } from './rules/new-key.js';
 import { createNewSource } from './rules/new-source.js';
 import { createPasswordSpray } from './rules/password-spray.js';
 import { createPossibleBreach } from './rules/possible-breach.js';
+import { createSlowGuessing } from './rules/slow-guessing.js';
 import { createSudoAbuse } from './rules/sudo-abuse.js';
 import { createUnusualHour } from './rules/unusual-hour.js';
 
@@ -77,7 +78,7 @@ export const ORIGINAL_RULES = /** @type {RuleFactory[]} */ ([createBruteForce, c
  * about break-ins before a login, not whether the login itself is one.
  */
 export const RULES = /** @type {RuleFactory[]} */ ([
-  createNewKey, ...ORIGINAL_RULES, createPasswordSpray, createDistributedBruteForce, createNewSource, createSudoAbuse, createLogTampering,
+  createNewKey, ...ORIGINAL_RULES, createPasswordSpray, createDistributedBruteForce, createSlowGuessing, createNewSource, createSudoAbuse, createLogTampering,
 ]);
 
 /**

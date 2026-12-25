@@ -256,3 +256,25 @@ test('account changes, from the log to the stored evidence and the dashboard sum
     ['medium', '10.0.1.7', [8, 9, 10], ['T1098']],
   ]);
 });
+
+test('slow guessing, from the log to the report, the stored evidence and the dashboard summary', (t) => {
+  const file = tempDb(t);
+  const line = (/** @type {number} */ hour, /** @type {string} */ what, /** @type {string} */ user, /** @type {string} */ ip) =>
+    `Sep  8 ${String(hour).padStart(2, '0')}:00:00 web01 sshd[${100 + hour}]: ${what} password for ${user} from ${ip} port 40000 ssh2`;
+  const log = [line(0, 'Accepted', 'bob', '10.0.1.5')];
+  for (let h = 1; h <= 8; h++) log.push(line(h, 'Failed', 'bob', `198.51.100.${h % 3}`), line(h, 'Failed', h % 2 ? 'mail' : 'news', '203.0.113.9'));
+  log.push(line(9, 'Accepted', 'bob', '198.51.100.1'), line(10, 'Failed', 'www-data', '203.0.113.9'));
+  const run = (/** @type {string[]} */ ...args) => spawnSync(process.execPath, [BIN, '-', '--year', '2026', ...args], { input: `${log.join('\n')}\n`, encoding: 'utf8' });
+  assert.match(run().stdout, /user bob[^]*slow guessing {4}bob: 8 failed logins from 3 sources over 7h/);
+  run('--json', '--db', file);
+  const store = openStore(file, { readOnly: true });
+  t.after(() => store.close());
+  const rows = /** @type {any[]} */ (store.db.prepare("SELECT incident, severity, ip, user, data FROM findings WHERE rule = 'slow-guessing' ORDER BY ip").all());
+  assert.deepEqual(rows.map((r) => {
+    const { rules, users, techniques } = incidentSummary(store.db, r.incident);
+    return [r.severity, r.ip, r.user, evidence(store.db, 1, JSON.parse(r.data)).map((l) => l.line), rules, users, techniques.map((x) => x.id)];
+  }), [
+    ['high', null, 'bob', [2, 4, 6, 8, 10, 12, 14, 16, 18], ['slow-guessing'], ['bob'], ['T1110.001']],
+    ['low', '203.0.113.9', null, [3, 5, 7, 9, 11, 13, 15, 17, 19], ['slow-guessing'], ['mail', 'news', 'www-data'], ['T1110.003']],
+  ]);
+});

@@ -19,6 +19,8 @@ export function breachIn(f) {
       return f.loggedIn && { user: f.loggedIn.user, ip: f.ip, time: f.loggedIn.time };
     case 'distributed-brute-force':
       return f.loggedIn && { user: f.user, ip: f.loggedIn.ip, time: f.loggedIn.time };
+    case 'slow-guessing':
+      return f.loggedIn && { user: f.loggedIn.user, ip: f.loggedIn.ip, time: f.loggedIn.time };
     default:
       return null;
   }
