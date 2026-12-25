@@ -44,6 +44,7 @@ HIGH    198.51.100.23
 | Brute force | many failed logins from one address | T1110.001 |
 | Password spray | a few guesses each at many accounts | T1110.003 |
 | Distributed brute force | one account guessed from many addresses | T1110.001 |
+| Slow guessing | a few guesses at a time, all day long | T1110.001, T1110.003 |
 | Possible breach | a successful login right after failures | T1110.001, T1078.003 |
 | New source | a login from a network the user never used | T1078.003, T1021.004 |
 | New key | a login with an SSH key the user never used, worst after a break-in | T1098.004, T1078.003 |
@@ -69,7 +70,7 @@ All commands and options: [docs/usage.md](docs/usage.md).
 ```mermaid
 flowchart LR
   IN["auth.log<br/>file, stdin or --follow"] --> PA["parser"]
-  PA --> EN["detection engine<br/>10 rules"]
+  PA --> EN["detection engine<br/>11 rules"]
   EN --> INC["incidents<br/>with ATT&CK labels"]
   INC --> OUT["terminal / JSON"]
   INC --> DC["Discord"]

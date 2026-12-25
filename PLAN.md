@@ -145,6 +145,11 @@ having looked, or having missed the attack.
 - [x] A lab scenario with the real tools. *Check: `lab-e2e` in CI.*
 - [ ] Record that scenario in the committed fixture, with the sudo one. *Check: `npm run lab:fixture`, then remove `inFixture` from the labels.*
 
+## Slow guessing (`claude/slow-attacks-*`)
+
+- [x] `slow-guessing` rule: one source or one account over a day, low unless aimed at accounts in use, high after a login ([ADR-0029](docs/adr/0029-slow-guessing.md)). *Check: positive tests and lookalikes; caps; 94% of mutants caught in the new file; browser review of its findings.*
+- [x] Slow attacks, and old passwords and returning scanners, in the labelled corpus. *Check: `npm run eval`; 259 instead of 229 attacks alerted on, 33 instead of 28 false alerts, none of the earlier ones lost.*
+
 ## Deferred
 
 - [ ] Dashboard sorting, pagination past the caps, exports, a per-source page, run comparison, a manual theme switch. *Check: each its own tested change.*

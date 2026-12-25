@@ -6,21 +6,22 @@ Back to the [README](../README.md). Each rule's tuning and false positives are i
 
 ## Measured quality
 
-On a labelled corpus of 40 synthetic three-day logs (319 attacks, many deliberately below the thresholds, plus benign lookalikes) and on the Docker-lab recording, with default settings ([full results](evaluation.md), regenerated and checked by CI):
+On a labelled corpus of 40 synthetic three-day logs (361 attacks, many deliberately below the thresholds, plus benign lookalikes) and on the Docker-lab recording, with default settings ([full results](evaluation.md), regenerated and checked by CI):
 
 | Rule | Recall | Precision | Where it misses / what trips it |
 |---|---|---|---|
-| Brute force | 89% | 100% | misses 3–4 guesses |
+| Brute force | 89% | 93% | misses 3–4 guesses; trips on someone who mistypes five times and gives up |
 | Password spray | 69% | 100% | misses sprays of 3–5 accounts (below the default of 6) |
 | Distributed brute force | 59% | 61% | misses 2–3 sources; trips on a misconfigured internal service, mostly at low severity (100% precision once internal networks are trusted) |
+| Slow guessing | 81% | 59% | misses fewer than 8 guesses at one or two accounts; trips on scanners that come back and old passwords in scripts, nearly always at low severity |
 | Possible breach (high) | 96% | 100% | misses a break-in whose lines were wiped |
-| New source | 94% | 66% | trips on travel and on the first users through an office NAT; inherent, hence never high, and low in all of these cases |
+| New source | 94% | 70% | trips on travel and on the first users through an office NAT; inherent, hence never high, and low in all of these cases |
 | New key | 85% | 30% | misses accounts that never logged in before; trips on new laptops and shared admin keys, at low severity unless the network is new too |
 | Sudo abuse | 90% | 65% | misses one refused command from a stolen key; trips on forgotten passwords, and at low severity on users and agents without sudo rights |
 | Account change (medium or high) | 76% | 81% | misses a colleague's password reset with a stolen key (low), and lines wiped from the log; trips on an admin opening a service account or setting root's password |
 | Log tampering | 96% | 76% | misses holes shorter than 2 hours; trips on maintenance downtime |
 
-Someone alerted on medium and high incidents, as with `--discord`, gets 197 alerts for these 40 logs, 24 of them false. Nine of those are from the new-key rule, eight of them a new laptop first used while travelling, which looks the same in the log as a planted key ([ADR-0026](adr/0026-new-ssh-keys.md)). Another eight are someone who forgot their sudo password, which looks the same as someone guessing it ([ADR-0027](adr/0027-sudo-abuse.md)), and six are an admin opening an account that was closed ([ADR-0028](adr/0028-more-account-changes.md)). [ADR-0022](adr/0022-fewer-false-alerts.md) has how the other rules got from 34 false alerts to 1.
+Someone alerted on medium and high incidents, as with `--discord`, gets 251 alerts for these 40 logs, 33 of them false. Nine of those are from the new-key rule, eight of them a new laptop first used while travelling, which looks the same in the log as a planted key ([ADR-0026](adr/0026-new-ssh-keys.md)). Another eight are someone who forgot their sudo password, which looks the same as someone guessing it ([ADR-0027](adr/0027-sudo-abuse.md)), and six are an admin opening an account that was closed ([ADR-0028](adr/0028-more-account-changes.md)). Five are from slow guessing, which adds 30 attacks to the ones alerted on ([ADR-0029](adr/0029-slow-guessing.md)). [ADR-0022](adr/0022-fewer-false-alerts.md) has how the other rules got from 34 false alerts to 1.
 
 On the lab recording every labelled attack is caught, with one false positive: an admin giving a new colleague sudo. The corpus was written by the same person as the rules, so it can only contain cases that were thought of: these numbers show where the thresholds sit, not how the tool will do on real traffic.
 
@@ -164,7 +165,7 @@ The synthetic sample only contains formats the generator knows about, so the ana
 
 ### Test suites
 
-More than 260 tests using Node's built-in `node:test`. Run them with `npm test`. On Windows one is skipped (the SIGTERM test, since Windows has no catchable SIGTERM); CI runs all of them on Linux.
+More than 380 tests using Node's built-in `node:test`. Run them with `npm test`. On Windows one is skipped (the SIGTERM test, since Windows has no catchable SIGTERM); CI runs all of them on Linux.
 
 - `test/parse.test.js`: each line type, `message repeated` counting, spoofed usernames, IPv6, RFC 3339, the December-to-January year change, unreadable lines.
 - `test/parse-properties.test.js`: statements that hold for any line, over 20,000 generated ones per run: no username can change the address, outcome or count of an attempt, and chunking, NUL bytes and repeats change nothing they shouldn't.
@@ -179,6 +180,7 @@ More than 260 tests using Node's built-in `node:test`. Run them with `npm test`.
 - `test/new-key.test.js`: SSH keys new for a user: severity by network and by earlier break-ins, shared keys, learning, limits, restarts, and a planted key from raw log lines to stored evidence.
 - `test/ssh-sessions.test.js`: which SSH sessions are open at a moment, including those whose end is never logged.
 - `test/account-change.test.js`: deleted users, passwords, UIDs and login shells: what each tool writes, what is people's own business, and what follows a break-in.
+- `test/slow-guessing.test.js`: slow guessing by one source or at one account, what doesn't count (typos, known networks, louder attacks), severity by whether the accounts are in use, and limits.
 - `test/sudo-abuse.test.js`: wrong passwords, refused and risky commands, everyday commands that are neither, the session's login, limits, and the report's wording.
 - `test/live-incidents.test.js`, `test/live.test.js`: incident events (one opened, one escalated), shutdown, truncation as tampering, the CLI with `--follow --json` and SIGTERM, `--discord` with the URL from `.env`, and a 100,000-line soak run with state bounded.
 - `test/resume.test.js`: restarting with `--state`: missed lines, attacks that span the restart, rotated, copied, gzipped and truncated logs, and SIGTERM and SIGKILL through the CLI.
@@ -248,7 +250,7 @@ The plan and the reasoning behind it live in [SPEC.md](../SPEC.md) (goals, non-g
 ```text
 bin/analyze.js                  command line: options, reading the file or stdin, exit codes
 src/core/                       the pure core: parser, year inference, engine, rules, incidents, ATT&CK mapping
-src/core/rules/                 one file per detection (ten rules)
+src/core/rules/                 one file per detection (eleven rules)
 src/io/                         reading lines from files and stdin; the streaming analysis
 src/io/follow.js, src/io/live.js  following a log through rotation; live mode
 src/io/state.js, rotated.js     carrying on after a restart: the state file, finding the position again
