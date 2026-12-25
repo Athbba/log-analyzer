@@ -4,7 +4,7 @@
 
 Precision and recall of the rules that have labelled attacks to find, measured on two kinds of data:
 
-- **Synthetic corpus:** 40 seeded datasets of three days each (26,465 lines, 203 labelled attacks; half classic syslog, half RFC 3339 across the end of DST). Attack sizes are random and **deliberately straddle the default thresholds**, so recall below 100% is expected and shows where the thresholds sit. Each dataset also contains benign lookalikes: office NAT typos, roaming users, a misconfigured internal service, travelling users, new and shared SSH keys, maintenance downtime, NTP clock steps, and DST. See [scripts/lib/corpus.js](../scripts/lib/corpus.js).
+- **Synthetic corpus:** 40 seeded datasets of three days each (27,582 lines, 254 labelled attacks; half classic syslog, half RFC 3339 across the end of DST). Attack sizes are random and **deliberately straddle the default thresholds**, so recall below 100% is expected and shows where the thresholds sit. Each dataset also contains benign lookalikes: office NAT typos, roaming users, a misconfigured internal service, travelling users, new and shared SSH keys, everyday, mistyped and refused sudo commands, maintenance downtime, NTP clock steps, and DST. See [scripts/lib/corpus.js](../scripts/lib/corpus.js).
 - **Docker lab:** the recorded run in [test/fixtures/lab/](../test/fixtures/lab/), written by real OpenSSH 10, sudo and rsyslog (4 labelled attacks).
 
 A finding counts as a true positive if it matches a malicious item its rule is meant or allowed to catch: the same subject (IP or IPv6 /64, user, or the log), and a span overlapping the time of the item, from 10 minutes before it to an hour after. Recall counts each item once, under the rule meant to catch it. Every other finding of these rules is a false positive. Possible breach counts only when high: a low one is a typo by design. Unusual hour and account change are context rules with no separate ground truth here; their behaviour is covered by the sample log, the lab, and the tests.
@@ -17,18 +17,20 @@ What someone watching would be told about: incidents of medium severity or highe
 
 | Settings | Alerts | False | Precision | Attacks | Alerted on |
 |---|---|---|---|---|---|
-| defaults | 149 | 10 | 93% | 203 | 146 (72%) |
-| internal networks trusted | 148 | 9 | 94% | 203 | 146 (72%) |
+| defaults | 172 | 18 | 90% | 254 | 178 (70%) |
+| internal networks trusted | 171 | 17 | 90% | 254 | 178 (70%) |
 
 False alerts by cause, defaults:
 
 - new-key (medium) on new laptop while travelling: 8
+- sudo-abuse (medium) on forgotten sudo password: 8
 - distributed-brute-force (medium) on misconfigured service: 1
 - new-key (high) on first key: 1
 
 False alerts by cause, internal networks trusted:
 
 - new-key (medium) on new laptop while travelling: 8
+- sudo-abuse (medium) on forgotten sudo password: 8
 - new-key (high) on first key: 1
 
 ## Results: defaults
@@ -43,8 +45,9 @@ Settings: out of the box.
 | password-spray | 49 | 34 | 69% | 34 | 0 | 100% |
 | distributed-brute-force | 34 | 20 | 59% | 31 | 12 | 61% |
 | possible-breach | 23 | 22 | 96% | 22 | 0 | 100% |
-| new-source | 24 | 24 | 100% | 98 | 47 | 52% |
+| new-source | 24 | 24 | 100% | 116 | 47 | 59% |
 | new-key | 20 | 17 | 85% | 57 | 40 | 30% |
+| sudo-abuse | 51 | 46 | 90% | 71 | 25 | 65% |
 | log-tampering | 26 | 25 | 96% | 34 | 8 | 76% |
 
 False positives by cause:
@@ -57,7 +60,11 @@ False positives by cause:
 - log-tampering on maintenance downtime: 8
 - new-key on new laptop while travelling: 8
 - new-source on new laptop while travelling: 8
+- sudo-abuse on forgotten sudo password: 8
 - new-key on first key: 6
+- sudo-abuse on admin work that looks risky: 6
+- sudo-abuse on user without sudo rights: 6
+- sudo-abuse on monitoring agent without its sudo rule: 5
 - distributed-brute-force on roaming user: 1
 
 ### Docker lab
@@ -82,8 +89,9 @@ Settings: `trustedNetworks: ["10.0.0.0/8"]`.
 | password-spray | 49 | 34 | 69% | 34 | 0 | 100% |
 | distributed-brute-force | 34 | 20 | 59% | 19 | 0 | 100% |
 | possible-breach | 23 | 22 | 96% | 22 | 0 | 100% |
-| new-source | 24 | 24 | 100% | 79 | 28 | 65% |
+| new-source | 24 | 24 | 100% | 97 | 28 | 71% |
 | new-key | 20 | 17 | 85% | 57 | 40 | 30% |
+| sudo-abuse | 51 | 46 | 90% | 71 | 25 | 65% |
 | log-tampering | 26 | 25 | 96% | 34 | 8 | 76% |
 
 False positives by cause:
@@ -94,7 +102,11 @@ False positives by cause:
 - log-tampering on maintenance downtime: 8
 - new-key on new laptop while travelling: 8
 - new-source on new laptop while travelling: 8
+- sudo-abuse on forgotten sudo password: 8
 - new-key on first key: 6
+- sudo-abuse on admin work that looks risky: 6
+- sudo-abuse on user without sudo rights: 6
+- sudo-abuse on monitoring agent without its sudo rule: 5
 
 ### Docker lab
 
@@ -138,6 +150,14 @@ and by total attempts:
 | 3–4 | 2 | 0 | 0% |
 | 5–9 | 4 | 4 | 100% |
 | 10–40 | 21 | 20 | 95% |
+
+**Sudo abuse**, by wrong passwords given with a stolen key (default `wrongPasswords` 6; sudo asks three times per command):
+
+| Guesses | Attacks | Detected | Recall |
+|---|---|---|---|
+| 3 | 4 | 0 | 0% |
+| 6–9 | 11 | 10 | 91% |
+| 12–15 | 5 | 5 | 100% |
 
 **Log tampering**, wiped lines by the size of the hole (default `maxGap` 2h):
 
