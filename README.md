@@ -49,6 +49,7 @@ HIGH    198.51.100.23
 | New key | a login with an SSH key the user never used, worst after a break-in | T1098.004, T1078.003 |
 | Unusual hour | a login in the middle of the night | T1078.003 |
 | Account change | a new user, or a user given admin rights | T1136.001, T1098.007 |
+| Sudo abuse | guessing the sudo password, trying forbidden commands, reading password hashes, wiping logs | T1548.003, T1110.001, T1003.008, T1685, T1685.006 |
 | Log tampering | lines deleted from or added to the log | T1685.006 |
 
 Each detection, with its settings and known false alarms: [docs/detections.md](docs/detections.md).
@@ -68,7 +69,7 @@ All commands and options: [docs/usage.md](docs/usage.md).
 ```mermaid
 flowchart LR
   IN["auth.log<br/>file, stdin or --follow"] --> PA["parser"]
-  PA --> EN["detection engine<br/>9 rules"]
+  PA --> EN["detection engine<br/>10 rules"]
   EN --> INC["incidents<br/>with ATT&CK labels"]
   INC --> OUT["terminal / JSON"]
   INC --> DC["Discord"]
