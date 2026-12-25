@@ -129,3 +129,36 @@ test('a line that is only NUL bytes is damage at the time of the line before it'
   assert.deepEqual(parser.read('', 4), { event: null, info: null });
   assert.deepEqual(parser.read('garbage', 5), { event: null, info: null });
 });
+
+test('account tools: what each one changed, and nothing from similar lines', () => {
+  const read = (/** @type {string} */ rest) => {
+    const e = at(rest);
+    if (e?.type !== 'account') return e;
+    const { type, time, host, pid: p, line, program, ...rest2 } = e;
+    return rest2;
+  };
+  for (const [line, expected] of /** @type {[string, object][]} */ ([
+    ["userdel[1]: delete user 'bob'", { action: 'user-deleted', user: 'bob' }],
+    ['passwd[1]: pam_unix(passwd:chauthtok): password changed for bob', { action: 'password-changed', user: 'bob' }],
+    ['chpasswd[1]: pam_unix(chpasswd:chauthtok): password changed for bob', { action: 'password-changed', user: 'bob' }],
+    ["passwd[1]: password for 'bob' changed by 'root'", { action: 'password-changed', user: 'bob' }],
+    ["usermod[1]: change user 'bob' password", { action: 'password-changed', user: 'bob' }],
+    ["usermod[1]: lock user 'bob' password", { action: 'password-locked', user: 'bob' }],
+    ["usermod[1]: unlock user 'bob' password", { action: 'password-unlocked', user: 'bob' }],
+    ["usermod[1]: change user 'bob' UID from '1001' to '0'", { action: 'uid-changed', user: 'bob', uidFrom: 1001, uid: 0 }],
+    ["usermod[1]: change user 'bob' shell from '/usr/sbin/nologin' to '/bin/bash'", { action: 'shell-changed', user: 'bob', shellFrom: '/usr/sbin/nologin', shell: '/bin/bash' }],
+    ["usermod[1]: change user 'bob' shell from '' to '/bin/bash'", { action: 'shell-changed', user: 'bob', shellFrom: '', shell: '/bin/bash' }],
+    ["chsh[1]: changed user 'bob' shell to '/bin/zsh'", { action: 'shell-changed', user: 'bob', shell: '/bin/zsh' }],
+  ])) {
+    assert.deepEqual(read(line), expected, line);
+    assert.equal(read(line.replace(': ', ': x ')), null, `before: ${line}`);
+    if (!line.includes('shell')) assert.equal(read(`${line} x`), null, `after: ${line}`);
+    assert.equal(read(line.replace(/^\w+/, 'cron')), null, `another program: ${line}`);
+  }
+  for (const line of [
+    "userdel[1]: delete 'bob' from group 'sudo'", "userdel[1]: removed group 'bob' owned by 'bob'",
+    "usermod[1]: change user 'bob' GID from '100' to '0'", "usermod[1]: change user 'bob' home from '/a' to '/b'",
+    "usermod[1]: change user 'bob' UID from 'x' to '0'", "chsh[1]: can't change shell for 'bob'",
+    'passwd[1]: pam_unix(passwd:chauthtok): authentication failure; user=bob',
+  ]) assert.equal(read(line), null, line);
+});

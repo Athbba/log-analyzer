@@ -46,10 +46,14 @@
  */
 
 /**
- * A line from useradd, usermod or gpasswd.
+ * A line from an account tool: useradd, usermod, userdel, gpasswd, passwd,
+ * chpasswd or chsh. `uid` and `shell` are the new ones; chsh doesn't log the
+ * old shell.
  * @typedef {EventBase & {
  *   type: 'account', program: string,
- *   action: 'user-created' | 'group-added', user: string, uid?: number, group?: string,
+ *   action: 'user-created' | 'group-added' | 'user-deleted' | 'uid-changed' | 'shell-changed'
+ *     | 'password-changed' | 'password-locked' | 'password-unlocked',
+ *   user: string, uid?: number, group?: string, uidFrom?: number, shell?: string, shellFrom?: string,
  * }} AccountEvent
  */
 
@@ -212,6 +216,8 @@
  */
 
 /**
+ * One run of an account tool on one account. The optional fields are there only
+ * if that happened, so findings stored before they existed read the same.
  * @typedef {object} AccountChangeFinding
  * @property {'account-change'} rule
  * @property {Severity} severity
@@ -219,12 +225,16 @@
  * @property {number} time
  * @property {string} user  The account that was created or changed.
  * @property {boolean} created
- * @property {number | null} uid
+ * @property {number | null} uid  The new UID.
  * @property {string[]} groups
  * @property {string[]} privilegedGroups
  * @property {string | null} by  The sudo user who ran the tool, if known.
  * @property {string[]} sessionIps  IPs of that user's SSH sessions open at the time.
  * @property {{ time: number, user: string, attempts: number } | null} afterBreach
+ * @property {true} [deleted]
+ * @property {'changed' | 'locked' | 'unlocked'} [password]
+ * @property {number} [uidFrom]  The UID before.
+ * @property {{ from: string | null, to: string }} [shell]  `from` is null if it wasn't logged, '' for the default.
  */
 
 /**
