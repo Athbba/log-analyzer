@@ -1,5 +1,5 @@
 {
-  "description": "One run of the Docker lab (five scenarios) (lab/compose.yaml, scripts/lab.js): OpenSSH 10.0 and rsyslog on Debian 13, RFC 3339 timestamps. Lab clock set to about 10:00, so no login falls in the unusual-hour window.",
+  "description": "One run of the Docker lab (seven scenarios) (lab/compose.yaml, scripts/lab.js): OpenSSH 10.0 and rsyslog on Debian 13, RFC 3339 timestamps. Lab clock set to about 10:00, so no login falls in the unusual-hour window.",
   "exhaustive": true,
   "incidents": [
     {
@@ -33,18 +33,16 @@
     {
       "scenario": "sudo",
       "ip": "172.30.0.21",
-      "inFixture": false,
       "findings": [
         "sudo-abuse:low",
         "sudo-abuse:medium",
         "sudo-abuse:low"
       ],
-      "notes": "sudo refuses bob, who has no rights (low); dave gives six wrong passwords (medium), then reads the first byte of /etc/shadow (low). Newer than the committed auth.log: `npm run lab:fixture` adds it, and then `inFixture` can go."
+      "notes": "sudo refuses bob, who has no rights (low); dave gives six wrong passwords (medium), then reads the first byte of /etc/shadow (low)."
     },
     {
       "scenario": "accounts",
       "ip": "172.30.0.22",
-      "inFixture": false,
       "findings": [
         "account-change:low",
         "account-change:medium",
@@ -52,7 +50,7 @@
         "account-change:medium",
         "account-change:low"
       ],
-      "notes": "dave creates a contractor (low), gives the account a login shell (medium), resets alice's password (low), gives games UID 0 (medium) and deletes the contractor (low). The contractor's first password and own password change are not reported. Newer than the committed auth.log, like the sudo scenario."
+      "notes": "dave creates a contractor (low), gives the account a login shell (medium), resets alice's password (low), gives games UID 0 (medium) and deletes the contractor (low). The contractor's first password and own password change are not reported."
     },
     {
       "scenario": "spray",
@@ -81,8 +79,8 @@
         "password-spray"
       ],
       "key": "172.30.0.66",
-      "from": "2026-10-17T10:46:15",
-      "to": "2026-10-17T10:46:33"
+      "from": "2026-12-25T10:03:45",
+      "to": "2026-12-25T10:04:03"
     },
     {
       "id": "break-in",
@@ -90,8 +88,8 @@
       "primary": "brute-force",
       "accept": ["possible-breach", "account-change"],
       "key": "172.30.0.77",
-      "from": "2026-10-17T10:46:37",
-      "to": "2026-10-17T10:47:11"
+      "from": "2026-12-25T10:04:06",
+      "to": "2026-12-25T10:04:36"
     },
     {
       "id": "spray",
@@ -101,8 +99,8 @@
         "brute-force"
       ],
       "key": "172.30.0.88",
-      "from": "2026-10-17T10:47:14",
-      "to": "2026-10-17T10:47:44"
+      "from": "2026-12-25T10:04:39",
+      "to": "2026-12-25T10:05:05"
     },
     {
       "id": "distributed",
@@ -112,16 +110,28 @@
         "brute-force"
       ],
       "key": "user dave",
-      "from": "2026-10-17T10:47:48",
-      "to": "2026-10-17T10:48:21"
+      "from": "2026-12-25T10:05:08",
+      "to": "2026-12-25T10:05:40"
     }
   ],
   "benign": [
     {
       "kind": "office workstation",
       "key": "172.30.0.20",
-      "from": "2026-10-17T10:46:01",
-      "to": "2026-10-17T10:46:14"
+      "from": "2026-12-25T10:03:12",
+      "to": "2026-12-25T10:03:25"
+    },
+    {
+      "kind": "refused sudo at a workstation",
+      "key": "172.30.0.21",
+      "from": "2026-12-25T10:03:25",
+      "to": "2026-12-25T10:03:38"
+    },
+    {
+      "kind": "account admin at a workstation",
+      "key": "172.30.0.22",
+      "from": "2026-12-25T10:03:39",
+      "to": "2026-12-25T10:03:43"
     }
   ]
 }

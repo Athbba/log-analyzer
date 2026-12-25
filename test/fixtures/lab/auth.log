@@ -1,267 +1,345 @@
-2026-10-17T10:45:57.234972+00:00 lab-target sshd[1]: Server listening on 0.0.0.0 port 22.
-2026-10-17T10:45:57.235020+00:00 lab-target sshd[1]: Server listening on :: port 22.
-2026-10-17T10:46:01.485445+00:00 lab-target sshd-session[44]: Accepted publickey for alice from 172.30.0.20 port 43906 ssh2: ED25519 SHA256:GpDDrw+EsYw7K1uDyNBUu9glwF+hwE8s/8mEnsRocK4
-2026-10-17T10:46:01.486297+00:00 lab-target sshd-session[44]: pam_unix(sshd:session): session opened for user alice(uid=1000) by alice(uid=0)
-2026-10-17T10:46:01.492408+00:00 lab-target sshd-session[44]: pam_env(sshd:session): Unable to open env file: /etc/default/locale
-2026-10-17T10:46:01.500363+00:00 lab-target sshd-session[51]: Received disconnect from 172.30.0.20 port 43906:11: disconnected by user
-2026-10-17T10:46:01.500480+00:00 lab-target sshd-session[51]: Disconnected from user alice 172.30.0.20 port 43906
-2026-10-17T10:46:01.500847+00:00 lab-target sshd-session[44]: pam_unix(sshd:session): session closed for user alice
-2026-10-17T10:46:01.604742+00:00 lab-target unix_chkpwd[57]: password check failed for user (bob)
-2026-10-17T10:46:01.605041+00:00 lab-target sshd-session[55]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.20  user=bob
-2026-10-17T10:46:03.728179+00:00 lab-target sshd-session[55]: Failed password for bob from 172.30.0.20 port 43912 ssh2
-2026-10-17T10:46:04.492479+00:00 lab-target sshd-session[55]: Connection closed by authenticating user bob 172.30.0.20 port 43912 [preauth]
-2026-10-17T10:46:06.613274+00:00 lab-target sshd-session[88]: Accepted password for bob from 172.30.0.20 port 49938 ssh2
-2026-10-17T10:46:06.614141+00:00 lab-target sshd-session[88]: pam_unix(sshd:session): session opened for user bob(uid=1001) by bob(uid=0)
-2026-10-17T10:46:06.617324+00:00 lab-target sshd-session[88]: pam_env(sshd:session): Unable to open env file: /etc/default/locale
-2026-10-17T10:46:08.622466+00:00 lab-target sshd-session[96]: Received disconnect from 172.30.0.20 port 49938:11: disconnected by user
-2026-10-17T10:46:08.622591+00:00 lab-target sshd-session[96]: Disconnected from user bob 172.30.0.20 port 49938
-2026-10-17T10:46:08.622903+00:00 lab-target sshd-session[88]: pam_unix(sshd:session): session closed for user bob
-2026-10-17T10:46:08.709715+00:00 lab-target sshd-session[111]: Accepted publickey for dave from 172.30.0.20 port 49944 ssh2: ED25519 SHA256:gMgyNTXHgIE1pY3ZePXNyKEKmM8FEY+0N6Sla4eu8XE
-2026-10-17T10:46:08.710443+00:00 lab-target sshd-session[111]: pam_unix(sshd:session): session opened for user dave(uid=1002) by dave(uid=0)
-2026-10-17T10:46:08.713419+00:00 lab-target sshd-session[111]: pam_env(sshd:session): Unable to open env file: /etc/default/locale
-2026-10-17T10:46:08.778563+00:00 lab-target sudo:     dave : PWD=/home/dave ; USER=root ; COMMAND=/usr/sbin/useradd -m -s /bin/bash erin
-2026-10-17T10:46:08.778794+00:00 lab-target sudo: pam_unix(sudo:session): session opened for user root(uid=0) by dave(uid=1002)
-2026-10-17T10:46:08.848603+00:00 lab-target useradd[125]: new group: name=erin, GID=1004
-2026-10-17T10:46:08.848679+00:00 lab-target useradd[125]: new user: name=erin, UID=1004, GID=1004, home=/home/erin, shell=/bin/bash, from=none
-2026-10-17T10:46:08.911138+00:00 lab-target sudo: pam_unix(sudo:session): session closed for user root
-2026-10-17T10:46:10.918321+00:00 lab-target sudo:     dave : PWD=/home/dave ; USER=root ; COMMAND=/usr/sbin/usermod -aG sudo erin
-2026-10-17T10:46:10.918554+00:00 lab-target sudo: pam_unix(sudo:session): session opened for user root(uid=0) by dave(uid=1002)
-2026-10-17T10:46:10.940573+00:00 lab-target usermod[146]: add 'erin' to group 'sudo'
-2026-10-17T10:46:10.940606+00:00 lab-target usermod[146]: add 'erin' to shadow group 'sudo'
-2026-10-17T10:46:10.960902+00:00 lab-target sudo: pam_unix(sudo:session): session closed for user root
-2026-10-17T10:46:12.967810+00:00 lab-target sudo:     dave : PWD=/home/dave ; USER=root ; COMMAND=/usr/sbin/usermod -aG docker bob
-2026-10-17T10:46:12.968032+00:00 lab-target sudo: pam_unix(sudo:session): session opened for user root(uid=0) by dave(uid=1002)
-2026-10-17T10:46:12.990066+00:00 lab-target usermod[167]: add 'bob' to group 'docker'
-2026-10-17T10:46:12.990100+00:00 lab-target usermod[167]: add 'bob' to shadow group 'docker'
-2026-10-17T10:46:13.010938+00:00 lab-target sudo: pam_unix(sudo:session): session closed for user root
-2026-10-17T10:46:14.012304+00:00 lab-target sshd-session[118]: Received disconnect from 172.30.0.20 port 49944:11: disconnected by user
-2026-10-17T10:46:14.012432+00:00 lab-target sshd-session[118]: Disconnected from user dave 172.30.0.20 port 49944
-2026-10-17T10:46:14.012774+00:00 lab-target sshd-session[111]: pam_unix(sshd:session): session closed for user dave
-2026-10-17T10:46:15.525416+00:00 lab-target sshd-session[187]: Invalid user test from 172.30.0.66 port 35294
-2026-10-17T10:46:15.525521+00:00 lab-target sshd-session[186]: Invalid user admin from 172.30.0.66 port 35278
-2026-10-17T10:46:15.527171+00:00 lab-target sshd-session[187]: pam_unix(sshd:auth): check pass; user unknown
-2026-10-17T10:46:15.527208+00:00 lab-target sshd-session[187]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
-2026-10-17T10:46:15.527598+00:00 lab-target sshd-session[186]: pam_unix(sshd:auth): check pass; user unknown
-2026-10-17T10:46:15.527643+00:00 lab-target sshd-session[186]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
-2026-10-17T10:46:15.528275+00:00 lab-target unix_chkpwd[192]: password check failed for user (root)
-2026-10-17T10:46:15.528447+00:00 lab-target sshd-session[184]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66  user=root
-2026-10-17T10:46:15.528516+00:00 lab-target unix_chkpwd[193]: password check failed for user (root)
-2026-10-17T10:46:15.528690+00:00 lab-target sshd-session[185]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66  user=root
-2026-10-17T10:46:16.831044+00:00 lab-target sshd-session[186]: Failed password for invalid user admin from 172.30.0.66 port 35278 ssh2
-2026-10-17T10:46:17.225384+00:00 lab-target sshd-session[185]: Failed password for root from 172.30.0.66 port 35256 ssh2
-2026-10-17T10:46:17.295742+00:00 lab-target sshd-session[187]: Failed password for invalid user test from 172.30.0.66 port 35294 ssh2
-2026-10-17T10:46:17.488808+00:00 lab-target sshd-session[184]: Failed password for root from 172.30.0.66 port 35272 ssh2
-2026-10-17T10:46:17.506035+00:00 lab-target sshd-session[186]: Connection closed by invalid user admin 172.30.0.66 port 35278 [preauth]
-2026-10-17T10:46:17.646364+00:00 lab-target sshd-session[187]: Connection closed by invalid user test 172.30.0.66 port 35294 [preauth]
-2026-10-17T10:46:18.284010+00:00 lab-target sshd-session[184]: Connection closed by authenticating user root 172.30.0.66 port 35272 [preauth]
-2026-10-17T10:46:18.284011+00:00 lab-target sshd-session[185]: Connection closed by authenticating user root 172.30.0.66 port 35256 [preauth]
-2026-10-17T10:46:18.352266+00:00 lab-target sshd-session[213]: Invalid user ubuntu from 172.30.0.66 port 35298
-2026-10-17T10:46:18.352277+00:00 lab-target sshd-session[215]: Invalid user oracle from 172.30.0.66 port 35320
-2026-10-17T10:46:18.353921+00:00 lab-target sshd-session[215]: pam_unix(sshd:auth): check pass; user unknown
-2026-10-17T10:46:18.353948+00:00 lab-target sshd-session[213]: pam_unix(sshd:auth): check pass; user unknown
-2026-10-17T10:46:18.353955+00:00 lab-target sshd-session[215]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
-2026-10-17T10:46:18.353961+00:00 lab-target sshd-session[213]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
-2026-10-17T10:46:18.355062+00:00 lab-target unix_chkpwd[221]: password check failed for user (root)
-2026-10-17T10:46:18.355075+00:00 lab-target unix_chkpwd[220]: password check failed for user (root)
-2026-10-17T10:46:18.355244+00:00 lab-target sshd-session[214]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66  user=root
-2026-10-17T10:46:18.355246+00:00 lab-target sshd-session[212]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66  user=root
-2026-10-17T10:46:20.032180+00:00 lab-target sshd-session[212]: Failed password for root from 172.30.0.66 port 35300 ssh2
-2026-10-17T10:46:20.143097+00:00 lab-target sshd-session[213]: Failed password for invalid user ubuntu from 172.30.0.66 port 35298 ssh2
-2026-10-17T10:46:20.446011+00:00 lab-target sshd-session[214]: Failed password for root from 172.30.0.66 port 35314 ssh2
-2026-10-17T10:46:20.493696+00:00 lab-target sshd-session[215]: Failed password for invalid user oracle from 172.30.0.66 port 35320 ssh2
-2026-10-17T10:46:20.544044+00:00 lab-target sshd-session[213]: Connection closed by invalid user ubuntu 172.30.0.66 port 35298 [preauth]
-2026-10-17T10:46:21.112036+00:00 lab-target sshd-session[214]: Connection closed by authenticating user root 172.30.0.66 port 35314 [preauth]
-2026-10-17T10:46:21.112061+00:00 lab-target sshd-session[212]: Connection closed by authenticating user root 172.30.0.66 port 35300 [preauth]
-2026-10-17T10:46:22.222362+00:00 lab-target sshd-session[215]: Connection closed by invalid user oracle 172.30.0.66 port 35320 [preauth]
-2026-10-17T10:46:22.292252+00:00 lab-target sshd-session[247]: Invalid user pi from 172.30.0.66 port 35332
-2026-10-17T10:46:22.292253+00:00 lab-target sshd-session[249]: Invalid user postgres from 172.30.0.66 port 35354
-2026-10-17T10:46:22.292297+00:00 lab-target sshd-session[248]: Invalid user guest from 172.30.0.66 port 35338
-2026-10-17T10:46:22.294279+00:00 lab-target sshd-session[249]: pam_unix(sshd:auth): check pass; user unknown
-2026-10-17T10:46:22.294286+00:00 lab-target sshd-session[248]: pam_unix(sshd:auth): check pass; user unknown
-2026-10-17T10:46:22.294310+00:00 lab-target sshd-session[248]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
-2026-10-17T10:46:22.294326+00:00 lab-target sshd-session[249]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
-2026-10-17T10:46:22.294461+00:00 lab-target sshd-session[247]: pam_unix(sshd:auth): check pass; user unknown
-2026-10-17T10:46:22.294502+00:00 lab-target sshd-session[247]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
-2026-10-17T10:46:22.295749+00:00 lab-target unix_chkpwd[254]: password check failed for user (root)
-2026-10-17T10:46:22.295907+00:00 lab-target sshd-session[246]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66  user=root
-2026-10-17T10:46:24.045669+00:00 lab-target sshd-session[248]: Failed password for invalid user guest from 172.30.0.66 port 35338 ssh2
-2026-10-17T10:46:24.235776+00:00 lab-target sshd-session[247]: Failed password for invalid user pi from 172.30.0.66 port 35332 ssh2
-2026-10-17T10:46:24.254930+00:00 lab-target sshd-session[249]: Failed password for invalid user postgres from 172.30.0.66 port 35354 ssh2
-2026-10-17T10:46:24.470064+00:00 lab-target sshd-session[246]: Failed password for root from 172.30.0.66 port 35330 ssh2
-2026-10-17T10:46:24.487388+00:00 lab-target sshd-session[249]: Connection closed by invalid user postgres 172.30.0.66 port 35354 [preauth]
-2026-10-17T10:46:24.868266+00:00 lab-target sshd-session[247]: Connection closed by invalid user pi 172.30.0.66 port 35332 [preauth]
-2026-10-17T10:46:25.051965+00:00 lab-target sshd-session[246]: Connection closed by authenticating user root 172.30.0.66 port 35330 [preauth]
-2026-10-17T10:46:25.555575+00:00 lab-target sshd-session[248]: Connection closed by invalid user guest 172.30.0.66 port 35338 [preauth]
-2026-10-17T10:46:25.620252+00:00 lab-target sshd-session[273]: Invalid user admin from 172.30.0.66 port 38588
-2026-10-17T10:46:25.621904+00:00 lab-target sshd-session[273]: pam_unix(sshd:auth): check pass; user unknown
-2026-10-17T10:46:25.621940+00:00 lab-target sshd-session[273]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
-2026-10-17T10:46:25.622869+00:00 lab-target unix_chkpwd[281]: password check failed for user (root)
-2026-10-17T10:46:25.623034+00:00 lab-target sshd-session[274]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66  user=root
-2026-10-17T10:46:25.624185+00:00 lab-target sshd-session[275]: Invalid user ftpuser from 172.30.0.66 port 38600
-2026-10-17T10:46:25.625650+00:00 lab-target sshd-session[275]: pam_unix(sshd:auth): check pass; user unknown
-2026-10-17T10:46:25.625683+00:00 lab-target sshd-session[275]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
-2026-10-17T10:46:25.628163+00:00 lab-target sshd-session[276]: Invalid user git from 172.30.0.66 port 38616
-2026-10-17T10:46:25.629591+00:00 lab-target sshd-session[276]: pam_unix(sshd:auth): check pass; user unknown
-2026-10-17T10:46:25.629626+00:00 lab-target sshd-session[276]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
-2026-10-17T10:46:27.107789+00:00 lab-target sshd-session[273]: Failed password for invalid user admin from 172.30.0.66 port 38588 ssh2
-2026-10-17T10:46:27.516769+00:00 lab-target sshd-session[274]: Failed password for root from 172.30.0.66 port 38598 ssh2
-2026-10-17T10:46:27.590204+00:00 lab-target sshd-session[276]: Failed password for invalid user git from 172.30.0.66 port 38616 ssh2
-2026-10-17T10:46:27.601935+00:00 lab-target sshd-session[273]: Connection closed by invalid user admin 172.30.0.66 port 38588 [preauth]
-2026-10-17T10:46:27.876694+00:00 lab-target sshd-session[275]: Failed password for invalid user ftpuser from 172.30.0.66 port 38600 ssh2
-2026-10-17T10:46:28.380015+00:00 lab-target sshd-session[274]: Connection closed by authenticating user root 172.30.0.66 port 38598 [preauth]
-2026-10-17T10:46:29.053634+00:00 lab-target sshd-session[275]: Connection closed by invalid user ftpuser 172.30.0.66 port 38600 [preauth]
-2026-10-17T10:46:29.444321+00:00 lab-target sshd-session[276]: Connection closed by invalid user git 172.30.0.66 port 38616 [preauth]
-2026-10-17T10:46:29.508212+00:00 lab-target sshd-session[306]: Invalid user user from 172.30.0.66 port 38628
-2026-10-17T10:46:29.509863+00:00 lab-target sshd-session[306]: pam_unix(sshd:auth): check pass; user unknown
-2026-10-17T10:46:29.509898+00:00 lab-target sshd-session[306]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
-2026-10-17T10:46:29.516159+00:00 lab-target sshd-session[308]: Invalid user admin from 172.30.0.66 port 38648
-2026-10-17T10:46:29.517870+00:00 lab-target sshd-session[308]: pam_unix(sshd:auth): check pass; user unknown
-2026-10-17T10:46:29.517906+00:00 lab-target sshd-session[308]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
-2026-10-17T10:46:29.518851+00:00 lab-target unix_chkpwd[314]: password check failed for user (root)
-2026-10-17T10:46:29.518853+00:00 lab-target unix_chkpwd[315]: password check failed for user (root)
-2026-10-17T10:46:29.519028+00:00 lab-target sshd-session[307]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66  user=root
-2026-10-17T10:46:29.519033+00:00 lab-target sshd-session[309]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66  user=root
-2026-10-17T10:46:30.862779+00:00 lab-target sshd-session[308]: Failed password for invalid user admin from 172.30.0.66 port 38648 ssh2
-2026-10-17T10:46:31.497814+00:00 lab-target sshd-session[308]: Connection closed by invalid user admin 172.30.0.66 port 38648 [preauth]
-2026-10-17T10:46:31.951453+00:00 lab-target sshd-session[309]: Failed password for root from 172.30.0.66 port 38658 ssh2
-2026-10-17T10:46:32.115782+00:00 lab-target sshd-session[307]: Failed password for root from 172.30.0.66 port 38642 ssh2
-2026-10-17T10:46:32.231765+00:00 lab-target sshd-session[306]: Failed password for invalid user user from 172.30.0.66 port 38628 ssh2
-2026-10-17T10:46:32.275832+00:00 lab-target sshd-session[309]: Connection closed by authenticating user root 172.30.0.66 port 38658 [preauth]
-2026-10-17T10:46:32.275833+00:00 lab-target sshd-session[307]: Connection closed by authenticating user root 172.30.0.66 port 38642 [preauth]
-2026-10-17T10:46:33.651236+00:00 lab-target sshd-session[306]: Connection closed by invalid user user 172.30.0.66 port 38628 [preauth]
-2026-10-17T10:46:35.191067+00:00 lab-target unix_chkpwd[348]: password check failed for user (root)
-2026-10-17T10:46:35.191267+00:00 lab-target sshd-session[346]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=root
-2026-10-17T10:46:37.046279+00:00 lab-target sshd-session[346]: Failed password for root from 172.30.0.77 port 58370 ssh2
-2026-10-17T10:46:37.948068+00:00 lab-target sshd-session[346]: Connection closed by authenticating user root 172.30.0.77 port 58370 [preauth]
-2026-10-17T10:46:38.019124+00:00 lab-target unix_chkpwd[369]: password check failed for user (root)
-2026-10-17T10:46:38.019305+00:00 lab-target sshd-session[367]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=root
-2026-10-17T10:46:40.086674+00:00 lab-target sshd-session[367]: Failed password for root from 172.30.0.77 port 58378 ssh2
-2026-10-17T10:46:40.775987+00:00 lab-target sshd-session[367]: Connection closed by authenticating user root 172.30.0.77 port 58378 [preauth]
-2026-10-17T10:46:40.871242+00:00 lab-target unix_chkpwd[391]: password check failed for user (deploy)
-2026-10-17T10:46:40.871516+00:00 lab-target sshd-session[389]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=deploy
-2026-10-17T10:46:43.321881+00:00 lab-target sshd-session[389]: Failed password for deploy from 172.30.0.77 port 58380 ssh2
-2026-10-17T10:46:44.292663+00:00 lab-target sshd-session[389]: Connection closed by authenticating user deploy 172.30.0.77 port 58380 [preauth]
-2026-10-17T10:46:44.411881+00:00 lab-target unix_chkpwd[412]: password check failed for user (deploy)
-2026-10-17T10:46:44.412157+00:00 lab-target sshd-session[410]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=deploy
-2026-10-17T10:46:46.362137+00:00 lab-target sshd-session[410]: Failed password for deploy from 172.30.0.77 port 53862 ssh2
-2026-10-17T10:46:47.819077+00:00 lab-target sshd-session[410]: Connection closed by authenticating user deploy 172.30.0.77 port 53862 [preauth]
-2026-10-17T10:46:47.920189+00:00 lab-target unix_chkpwd[439]: password check failed for user (deploy)
-2026-10-17T10:46:47.920480+00:00 lab-target sshd-session[437]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=deploy
-2026-10-17T10:46:50.030215+00:00 lab-target sshd-session[437]: Failed password for deploy from 172.30.0.77 port 53876 ssh2
-2026-10-17T10:46:51.338895+00:00 lab-target sshd-session[437]: Connection closed by authenticating user deploy 172.30.0.77 port 53876 [preauth]
-2026-10-17T10:46:51.440628+00:00 lab-target unix_chkpwd[460]: password check failed for user (deploy)
-2026-10-17T10:46:51.440902+00:00 lab-target sshd-session[458]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=deploy
-2026-10-17T10:46:53.159446+00:00 lab-target sshd-session[458]: Failed password for deploy from 172.30.0.77 port 53890 ssh2
-2026-10-17T10:46:54.862706+00:00 lab-target sshd-session[458]: Connection closed by authenticating user deploy 172.30.0.77 port 53890 [preauth]
-2026-10-17T10:46:54.963969+00:00 lab-target unix_chkpwd[487]: password check failed for user (deploy)
-2026-10-17T10:46:54.964245+00:00 lab-target sshd-session[479]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=deploy
-2026-10-17T10:46:57.132532+00:00 lab-target sshd-session[479]: Failed password for deploy from 172.30.0.77 port 45022 ssh2
-2026-10-17T10:46:58.382727+00:00 lab-target sshd-session[479]: Connection closed by authenticating user deploy 172.30.0.77 port 45022 [preauth]
-2026-10-17T10:46:58.483872+00:00 lab-target unix_chkpwd[508]: password check failed for user (deploy)
-2026-10-17T10:46:58.484183+00:00 lab-target sshd-session[506]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=deploy
-2026-10-17T10:47:00.086212+00:00 lab-target sshd-session[506]: Failed password for deploy from 172.30.0.77 port 45028 ssh2
-2026-10-17T10:47:00.177212+00:00 lab-target sshd-session[506]: Connection closed by authenticating user deploy 172.30.0.77 port 45028 [preauth]
-2026-10-17T10:47:00.277369+00:00 lab-target unix_chkpwd[523]: password check failed for user (deploy)
-2026-10-17T10:47:00.277643+00:00 lab-target sshd-session[521]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=deploy
-2026-10-17T10:47:02.669332+00:00 lab-target sshd-session[521]: Failed password for deploy from 172.30.0.77 port 45040 ssh2
-2026-10-17T10:47:03.698809+00:00 lab-target sshd-session[521]: Connection closed by authenticating user deploy 172.30.0.77 port 45040 [preauth]
-2026-10-17T10:47:03.801140+00:00 lab-target unix_chkpwd[544]: password check failed for user (deploy)
-2026-10-17T10:47:03.801487+00:00 lab-target sshd-session[542]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=deploy
-2026-10-17T10:47:05.957058+00:00 lab-target sshd-session[542]: Failed password for deploy from 172.30.0.77 port 36372 ssh2
-2026-10-17T10:47:07.218907+00:00 lab-target sshd-session[542]: Connection closed by authenticating user deploy 172.30.0.77 port 36372 [preauth]
-2026-10-17T10:47:07.343309+00:00 lab-target sshd-session[563]: Accepted password for deploy from 172.30.0.77 port 36382 ssh2
-2026-10-17T10:47:07.344835+00:00 lab-target sshd-session[563]: pam_unix(sshd:session): session opened for user deploy(uid=1003) by deploy(uid=0)
-2026-10-17T10:47:07.349530+00:00 lab-target sshd-session[563]: pam_env(sshd:session): Unable to open env file: /etc/default/locale
-2026-10-17T10:47:07.441925+00:00 lab-target sudo:   deploy : PWD=/home/deploy ; USER=root ; COMMAND=/usr/bin/id
-2026-10-17T10:47:07.442255+00:00 lab-target sudo: pam_unix(sudo:session): session opened for user root(uid=0) by deploy(uid=1003)
-2026-10-17T10:47:07.443806+00:00 lab-target sudo: pam_unix(sudo:session): session closed for user root
-2026-10-17T10:47:09.451781+00:00 lab-target sudo:   deploy : PWD=/home/deploy ; USER=root ; COMMAND=/usr/sbin/useradd -m -s /bin/bash -G sudo sysupdate
-2026-10-17T10:47:09.452015+00:00 lab-target sudo: pam_unix(sudo:session): session opened for user root(uid=0) by deploy(uid=1003)
-2026-10-17T10:47:09.494895+00:00 lab-target useradd[601]: new group: name=sysupdate, GID=1005
-2026-10-17T10:47:09.494977+00:00 lab-target useradd[601]: new user: name=sysupdate, UID=1005, GID=1005, home=/home/sysupdate, shell=/bin/bash, from=none
-2026-10-17T10:47:09.495059+00:00 lab-target useradd[601]: add 'sysupdate' to group 'sudo'
-2026-10-17T10:47:09.495092+00:00 lab-target useradd[601]: add 'sysupdate' to shadow group 'sudo'
-2026-10-17T10:47:09.559294+00:00 lab-target sudo: pam_unix(sudo:session): session closed for user root
-2026-10-17T10:47:11.560938+00:00 lab-target sshd-session[577]: Received disconnect from 172.30.0.77 port 36382:11: disconnected by user
-2026-10-17T10:47:11.561109+00:00 lab-target sshd-session[577]: Disconnected from user deploy 172.30.0.77 port 36382
-2026-10-17T10:47:11.561516+00:00 lab-target sshd-session[563]: pam_unix(sshd:session): session closed for user deploy
-2026-10-17T10:47:13.262097+00:00 lab-target unix_chkpwd[626]: password check failed for user (alice)
-2026-10-17T10:47:13.262658+00:00 lab-target sshd-session[624]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=alice
-2026-10-17T10:47:14.665988+00:00 lab-target sshd-session[624]: Failed password for alice from 172.30.0.88 port 37652 ssh2
-2026-10-17T10:47:14.966061+00:00 lab-target sshd-session[624]: Connection closed by authenticating user alice 172.30.0.88 port 37652 [preauth]
-2026-10-17T10:47:15.076384+00:00 lab-target unix_chkpwd[641]: password check failed for user (bob)
-2026-10-17T10:47:15.076789+00:00 lab-target sshd-session[639]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=bob
-2026-10-17T10:47:17.359331+00:00 lab-target sshd-session[639]: Failed password for bob from 172.30.0.88 port 37654 ssh2
-2026-10-17T10:47:17.956539+00:00 lab-target sshd-session[639]: Connection closed by authenticating user bob 172.30.0.88 port 37654 [preauth]
-2026-10-17T10:47:18.054695+00:00 lab-target unix_chkpwd[662]: password check failed for user (dave)
-2026-10-17T10:47:18.055130+00:00 lab-target sshd-session[660]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=dave
-2026-10-17T10:47:20.215879+00:00 lab-target sshd-session[660]: Failed password for dave from 172.30.0.88 port 37664 ssh2
-2026-10-17T10:47:21.700490+00:00 lab-target sshd-session[660]: Connection closed by authenticating user dave 172.30.0.88 port 37664 [preauth]
-2026-10-17T10:47:21.799926+00:00 lab-target unix_chkpwd[683]: password check failed for user (deploy)
-2026-10-17T10:47:21.800280+00:00 lab-target sshd-session[681]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=deploy
-2026-10-17T10:47:23.823219+00:00 lab-target sshd-session[681]: Failed password for deploy from 172.30.0.88 port 37678 ssh2
-2026-10-17T10:47:25.220723+00:00 lab-target sshd-session[681]: Connection closed by authenticating user deploy 172.30.0.88 port 37678 [preauth]
-2026-10-17T10:47:25.287528+00:00 lab-target unix_chkpwd[710]: password check failed for user (backup)
-2026-10-17T10:47:25.287717+00:00 lab-target sshd-session[708]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=backup
-2026-10-17T10:47:26.765320+00:00 lab-target sshd-session[708]: Failed password for backup from 172.30.0.88 port 41152 ssh2
-2026-10-17T10:47:27.528018+00:00 lab-target sshd-session[708]: Connection closed by authenticating user backup 172.30.0.88 port 41152 [preauth]
-2026-10-17T10:47:27.595488+00:00 lab-target unix_chkpwd[725]: password check failed for user (www-data)
-2026-10-17T10:47:27.595666+00:00 lab-target sshd-session[723]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=www-data
-2026-10-17T10:47:29.951417+00:00 lab-target sshd-session[723]: Failed password for www-data from 172.30.0.88 port 41154 ssh2
-2026-10-17T10:47:31.889467+00:00 lab-target sshd-session[723]: Connection closed by authenticating user www-data 172.30.0.88 port 41154 [preauth]
-2026-10-17T10:47:31.959587+00:00 lab-target unix_chkpwd[752]: password check failed for user (mail)
-2026-10-17T10:47:31.959787+00:00 lab-target sshd-session[750]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=mail
-2026-10-17T10:47:34.456963+00:00 lab-target sshd-session[750]: Failed password for mail from 172.30.0.88 port 41168 ssh2
-2026-10-17T10:47:35.549649+00:00 lab-target sshd-session[750]: Connection closed by authenticating user mail 172.30.0.88 port 41168 [preauth]
-2026-10-17T10:47:35.619605+00:00 lab-target unix_chkpwd[779]: password check failed for user (news)
-2026-10-17T10:47:35.619800+00:00 lab-target sshd-session[777]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=news
-2026-10-17T10:47:37.533594+00:00 lab-target sshd-session[777]: Failed password for news from 172.30.0.88 port 54404 ssh2
-2026-10-17T10:47:37.702570+00:00 lab-target sshd-session[777]: Connection closed by authenticating user news 172.30.0.88 port 54404 [preauth]
-2026-10-17T10:47:37.771562+00:00 lab-target unix_chkpwd[794]: password check failed for user (proxy)
-2026-10-17T10:47:37.771743+00:00 lab-target sshd-session[792]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=proxy
-2026-10-17T10:47:39.575406+00:00 lab-target sshd-session[792]: Failed password for proxy from 172.30.0.88 port 54416 ssh2
-2026-10-17T10:47:41.137945+00:00 lab-target sshd-session[792]: Connection closed by authenticating user proxy 172.30.0.88 port 54416 [preauth]
-2026-10-17T10:47:41.211597+00:00 lab-target unix_chkpwd[815]: password check failed for user (list)
-2026-10-17T10:47:41.211777+00:00 lab-target sshd-session[813]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=list
-2026-10-17T10:47:42.660940+00:00 lab-target sshd-session[813]: Failed password for list from 172.30.0.88 port 54430 ssh2
-2026-10-17T10:47:44.103094+00:00 lab-target sshd-session[813]: Connection closed by authenticating user list 172.30.0.88 port 54430 [preauth]
-2026-10-17T10:47:45.739636+00:00 lab-target unix_chkpwd[847]: password check failed for user (dave)
-2026-10-17T10:47:45.740069+00:00 lab-target sshd-session[845]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.101  user=dave
-2026-10-17T10:47:48.225435+00:00 lab-target sshd-session[845]: Failed password for dave from 172.30.0.101 port 39274 ssh2
-2026-10-17T10:47:49.378963+00:00 lab-target sshd-session[845]: Connection closed by authenticating user dave 172.30.0.101 port 39274 [preauth]
-2026-10-17T10:47:49.476719+00:00 lab-target unix_chkpwd[868]: password check failed for user (dave)
-2026-10-17T10:47:49.477009+00:00 lab-target sshd-session[866]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.101  user=dave
-2026-10-17T10:47:51.214955+00:00 lab-target sshd-session[866]: Failed password for dave from 172.30.0.101 port 39280 ssh2
-2026-10-17T10:47:51.285500+00:00 lab-target sshd-session[866]: Connection closed by authenticating user dave 172.30.0.101 port 39280 [preauth]
-2026-10-17T10:47:52.850622+00:00 lab-target unix_chkpwd[889]: password check failed for user (dave)
-2026-10-17T10:47:52.850939+00:00 lab-target sshd-session[887]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.102  user=dave
-2026-10-17T10:47:54.000496+00:00 lab-target sshd-session[887]: Failed password for dave from 172.30.0.102 port 60374 ssh2
-2026-10-17T10:47:54.653544+00:00 lab-target sshd-session[887]: Connection closed by authenticating user dave 172.30.0.102 port 60374 [preauth]
-2026-10-17T10:47:54.750526+00:00 lab-target unix_chkpwd[904]: password check failed for user (dave)
-2026-10-17T10:47:54.750809+00:00 lab-target sshd-session[902]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.102  user=dave
-2026-10-17T10:47:56.897964+00:00 lab-target sshd-session[902]: Failed password for dave from 172.30.0.102 port 50226 ssh2
-2026-10-17T10:47:58.394425+00:00 lab-target sshd-session[902]: Connection closed by authenticating user dave 172.30.0.102 port 50226 [preauth]
-2026-10-17T10:48:00.011827+00:00 lab-target unix_chkpwd[937]: password check failed for user (dave)
-2026-10-17T10:48:00.012359+00:00 lab-target sshd-session[935]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.103  user=dave
-2026-10-17T10:48:02.297048+00:00 lab-target sshd-session[935]: Failed password for dave from 172.30.0.103 port 55694 ssh2
-2026-10-17T10:48:03.650649+00:00 lab-target sshd-session[935]: Connection closed by authenticating user dave 172.30.0.103 port 55694 [preauth]
-2026-10-17T10:48:03.746068+00:00 lab-target unix_chkpwd[964]: password check failed for user (dave)
-2026-10-17T10:48:03.746314+00:00 lab-target sshd-session[962]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.103  user=dave
-2026-10-17T10:48:05.820711+00:00 lab-target sshd-session[962]: Failed password for dave from 172.30.0.103 port 47884 ssh2
-2026-10-17T10:48:07.391086+00:00 lab-target sshd-session[962]: Connection closed by authenticating user dave 172.30.0.103 port 47884 [preauth]
-2026-10-17T10:48:08.983875+00:00 lab-target unix_chkpwd[997]: password check failed for user (dave)
-2026-10-17T10:48:08.984153+00:00 lab-target sshd-session[995]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.104  user=dave
-2026-10-17T10:48:10.736432+00:00 lab-target sshd-session[995]: Failed password for dave from 172.30.0.104 port 45920 ssh2
-2026-10-17T10:48:10.781566+00:00 lab-target sshd-session[995]: Connection closed by authenticating user dave 172.30.0.104 port 45920 [preauth]
-2026-10-17T10:48:10.878214+00:00 lab-target unix_chkpwd[1012]: password check failed for user (dave)
-2026-10-17T10:48:10.878500+00:00 lab-target sshd-session[1010]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.104  user=dave
-2026-10-17T10:48:12.998065+00:00 lab-target sshd-session[1010]: Failed password for dave from 172.30.0.104 port 45932 ssh2
-2026-10-17T10:48:14.522482+00:00 lab-target sshd-session[1010]: Connection closed by authenticating user dave 172.30.0.104 port 45932 [preauth]
-2026-10-17T10:48:16.111523+00:00 lab-target unix_chkpwd[1045]: password check failed for user (dave)
-2026-10-17T10:48:16.111894+00:00 lab-target sshd-session[1043]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.105  user=dave
-2026-10-17T10:48:17.951021+00:00 lab-target sshd-session[1043]: Failed password for dave from 172.30.0.105 port 42812 ssh2
-2026-10-17T10:48:19.748677+00:00 lab-target sshd-session[1043]: Connection closed by authenticating user dave 172.30.0.105 port 42812 [preauth]
-2026-10-17T10:48:19.846501+00:00 lab-target unix_chkpwd[1072]: password check failed for user (dave)
-2026-10-17T10:48:19.846839+00:00 lab-target sshd-session[1070]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.105  user=dave
-2026-10-17T10:48:21.136589+00:00 lab-target sshd-session[1070]: Failed password for dave from 172.30.0.105 port 42828 ssh2
-2026-10-17T10:48:21.655702+00:00 lab-target sshd-session[1070]: Connection closed by authenticating user dave 172.30.0.105 port 42828 [preauth]
+2026-12-25T10:03:09.536765+06:00 lab-target sshd[1]: Server listening on 0.0.0.0 port 22.
+2026-12-25T10:03:09.536786+06:00 lab-target sshd[1]: Server listening on :: port 22.
+2026-12-25T10:03:12.548967+06:00 lab-target sshd-session[32]: Accepted publickey for alice from 172.30.0.20 port 59326 ssh2: ED25519 SHA256:S8RjFgloxKdjHb3i3p2nirjJWFxJq1rwHwsg5N5VLSs
+2026-12-25T10:03:12.549728+06:00 lab-target sshd-session[32]: pam_unix(sshd:session): session opened for user alice(uid=1000) by alice(uid=0)
+2026-12-25T10:03:12.552318+06:00 lab-target sshd-session[32]: pam_env(sshd:session): Unable to open env file: /etc/default/locale
+2026-12-25T10:03:12.557130+06:00 lab-target sshd-session[39]: Received disconnect from 172.30.0.20 port 59326:11: disconnected by user
+2026-12-25T10:03:12.557256+06:00 lab-target sshd-session[39]: Disconnected from user alice 172.30.0.20 port 59326
+2026-12-25T10:03:12.557558+06:00 lab-target sshd-session[32]: pam_unix(sshd:session): session closed for user alice
+2026-12-25T10:03:12.649190+06:00 lab-target unix_chkpwd[51]: password check failed for user (bob)
+2026-12-25T10:03:12.649368+06:00 lab-target sshd-session[43]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.20  user=bob
+2026-12-25T10:03:15.473565+06:00 lab-target sshd-session[43]: Failed password for bob from 172.30.0.20 port 59338 ssh2
+2026-12-25T10:03:15.755258+06:00 lab-target sshd-session[43]: Connection closed by authenticating user bob 172.30.0.20 port 59338 [preauth]
+2026-12-25T10:03:17.869037+06:00 lab-target sshd-session[82]: Accepted password for bob from 172.30.0.20 port 57860 ssh2
+2026-12-25T10:03:17.869808+06:00 lab-target sshd-session[82]: pam_unix(sshd:session): session opened for user bob(uid=1001) by bob(uid=0)
+2026-12-25T10:03:17.872470+06:00 lab-target sshd-session[82]: pam_env(sshd:session): Unable to open env file: /etc/default/locale
+2026-12-25T10:03:19.876900+06:00 lab-target sshd-session[90]: Received disconnect from 172.30.0.20 port 57860:11: disconnected by user
+2026-12-25T10:03:19.877077+06:00 lab-target sshd-session[90]: Disconnected from user bob 172.30.0.20 port 57860
+2026-12-25T10:03:19.877522+06:00 lab-target sshd-session[82]: pam_unix(sshd:session): session closed for user bob
+2026-12-25T10:03:19.959753+06:00 lab-target sshd-session[105]: Accepted publickey for dave from 172.30.0.20 port 57876 ssh2: ED25519 SHA256:7fHOfN/9bw+zshzG39nQBH7aeMvXb6KDYxrOzb9+IA4
+2026-12-25T10:03:19.960398+06:00 lab-target sshd-session[105]: pam_unix(sshd:session): session opened for user dave(uid=1002) by dave(uid=0)
+2026-12-25T10:03:19.963147+06:00 lab-target sshd-session[105]: pam_env(sshd:session): Unable to open env file: /etc/default/locale
+2026-12-25T10:03:20.024727+06:00 lab-target sudo:     dave : PWD=/home/dave ; USER=root ; COMMAND=/usr/sbin/useradd -m -s /bin/bash erin
+2026-12-25T10:03:20.024911+06:00 lab-target sudo: pam_unix(sudo:session): session opened for user root(uid=0) by dave(uid=1002)
+2026-12-25T10:03:20.049064+06:00 lab-target useradd[119]: new group: name=erin, GID=1004
+2026-12-25T10:03:20.049111+06:00 lab-target useradd[119]: new user: name=erin, UID=1004, GID=1004, home=/home/erin, shell=/bin/bash, from=none
+2026-12-25T10:03:20.056379+06:00 lab-target sudo: pam_unix(sudo:session): session closed for user root
+2026-12-25T10:03:22.062983+06:00 lab-target sudo:     dave : PWD=/home/dave ; USER=root ; COMMAND=/usr/sbin/usermod -aG sudo erin
+2026-12-25T10:03:22.063173+06:00 lab-target sudo: pam_unix(sudo:session): session opened for user root(uid=0) by dave(uid=1002)
+2026-12-25T10:03:22.066830+06:00 lab-target usermod[140]: add 'erin' to group 'sudo'
+2026-12-25T10:03:22.066846+06:00 lab-target usermod[140]: add 'erin' to shadow group 'sudo'
+2026-12-25T10:03:22.070904+06:00 lab-target sudo: pam_unix(sudo:session): session closed for user root
+2026-12-25T10:03:24.077401+06:00 lab-target sudo:     dave : PWD=/home/dave ; USER=root ; COMMAND=/usr/sbin/usermod -aG docker bob
+2026-12-25T10:03:24.077579+06:00 lab-target sudo: pam_unix(sudo:session): session opened for user root(uid=0) by dave(uid=1002)
+2026-12-25T10:03:24.081023+06:00 lab-target usermod[161]: add 'bob' to group 'docker'
+2026-12-25T10:03:24.081037+06:00 lab-target usermod[161]: add 'bob' to shadow group 'docker'
+2026-12-25T10:03:24.084863+06:00 lab-target sudo: pam_unix(sudo:session): session closed for user root
+2026-12-25T10:03:25.086119+06:00 lab-target sshd-session[112]: Received disconnect from 172.30.0.20 port 57876:11: disconnected by user
+2026-12-25T10:03:25.086281+06:00 lab-target sshd-session[112]: Disconnected from user dave 172.30.0.20 port 57876
+2026-12-25T10:03:25.086810+06:00 lab-target sshd-session[105]: pam_unix(sshd:session): session closed for user dave
+2026-12-25T10:03:25.979948+06:00 lab-target sshd-session[172]: Accepted password for bob from 172.30.0.21 port 57366 ssh2
+2026-12-25T10:03:25.980764+06:00 lab-target sshd-session[172]: pam_unix(sshd:session): session opened for user bob(uid=1001) by bob(uid=0)
+2026-12-25T10:03:25.984214+06:00 lab-target sshd-session[172]: pam_env(sshd:session): Unable to open env file: /etc/default/locale
+2026-12-25T10:03:26.046054+06:00 lab-target sudo:      bob : user NOT in sudoers ; PWD=/home/bob ; USER=root ; COMMAND=/usr/bin/id
+2026-12-25T10:03:26.046716+06:00 lab-target sshd-session[186]: Received disconnect from 172.30.0.21 port 57366:11: disconnected by user
+2026-12-25T10:03:26.046857+06:00 lab-target sshd-session[186]: Disconnected from user bob 172.30.0.21 port 57366
+2026-12-25T10:03:26.047164+06:00 lab-target sshd-session[172]: pam_unix(sshd:session): session closed for user bob
+2026-12-25T10:03:26.128802+06:00 lab-target sshd-session[193]: Accepted publickey for dave from 172.30.0.21 port 57380 ssh2: ED25519 SHA256:7fHOfN/9bw+zshzG39nQBH7aeMvXb6KDYxrOzb9+IA4
+2026-12-25T10:03:26.129502+06:00 lab-target sshd-session[193]: pam_unix(sshd:session): session opened for user dave(uid=1002) by dave(uid=0)
+2026-12-25T10:03:26.132158+06:00 lab-target sshd-session[193]: pam_env(sshd:session): Unable to open env file: /etc/default/locale
+2026-12-25T10:03:26.192222+06:00 lab-target unix_chkpwd[205]: password check failed for user (dave)
+2026-12-25T10:03:26.192404+06:00 lab-target sudo: pam_unix(sudo:auth): authentication failure; logname=dave uid=1002 euid=0 tty= ruser=dave rhost=  user=dave
+2026-12-25T10:03:27.410193+06:00 lab-target unix_chkpwd[213]: password check failed for user (dave)
+2026-12-25T10:03:29.343312+06:00 lab-target unix_chkpwd[227]: password check failed for user (dave)
+2026-12-25T10:03:31.076996+06:00 lab-target sudo:     dave : 3 incorrect password attempts ; PWD=/home/dave ; USER=root ; COMMAND=/usr/bin/id
+2026-12-25T10:03:31.139576+06:00 lab-target unix_chkpwd[244]: password check failed for user (dave)
+2026-12-25T10:03:31.139801+06:00 lab-target sudo: pam_unix(sudo:auth): authentication failure; logname=dave uid=1002 euid=0 tty= ruser=dave rhost=  user=dave
+2026-12-25T10:03:32.506600+06:00 lab-target unix_chkpwd[252]: password check failed for user (dave)
+2026-12-25T10:03:34.513233+06:00 lab-target unix_chkpwd[266]: password check failed for user (dave)
+2026-12-25T10:03:36.392853+06:00 lab-target sudo:     dave : 3 incorrect password attempts ; PWD=/home/dave ; USER=root ; COMMAND=/usr/bin/id
+2026-12-25T10:03:37.394521+06:00 lab-target sshd-session[200]: Received disconnect from 172.30.0.21 port 57380:11: disconnected by user
+2026-12-25T10:03:37.394684+06:00 lab-target sshd-session[200]: Disconnected from user dave 172.30.0.21 port 57380
+2026-12-25T10:03:37.395140+06:00 lab-target sshd-session[193]: pam_unix(sshd:session): session closed for user dave
+2026-12-25T10:03:37.476948+06:00 lab-target sshd-session[285]: Accepted publickey for dave from 172.30.0.21 port 40004 ssh2: ED25519 SHA256:7fHOfN/9bw+zshzG39nQBH7aeMvXb6KDYxrOzb9+IA4
+2026-12-25T10:03:37.477657+06:00 lab-target sshd-session[285]: pam_unix(sshd:session): session opened for user dave(uid=1002) by dave(uid=0)
+2026-12-25T10:03:37.480397+06:00 lab-target sshd-session[285]: pam_env(sshd:session): Unable to open env file: /etc/default/locale
+2026-12-25T10:03:37.542064+06:00 lab-target sudo:     dave : PWD=/home/dave ; USER=root ; COMMAND=/usr/bin/head -c 1 /etc/shadow
+2026-12-25T10:03:37.542235+06:00 lab-target sudo: pam_unix(sudo:session): session opened for user root(uid=0) by dave(uid=1002)
+2026-12-25T10:03:37.542971+06:00 lab-target sudo: pam_unix(sudo:session): session closed for user root
+2026-12-25T10:03:38.544252+06:00 lab-target sshd-session[292]: Received disconnect from 172.30.0.21 port 40004:11: disconnected by user
+2026-12-25T10:03:38.544414+06:00 lab-target sshd-session[292]: Disconnected from user dave 172.30.0.21 port 40004
+2026-12-25T10:03:38.544861+06:00 lab-target sshd-session[285]: pam_unix(sshd:session): session closed for user dave
+2026-12-25T10:03:39.424141+06:00 lab-target sshd-session[306]: Accepted publickey for dave from 172.30.0.22 port 48966 ssh2: ED25519 SHA256:7fHOfN/9bw+zshzG39nQBH7aeMvXb6KDYxrOzb9+IA4
+2026-12-25T10:03:39.424902+06:00 lab-target sshd-session[306]: pam_unix(sshd:session): session opened for user dave(uid=1002) by dave(uid=0)
+2026-12-25T10:03:39.427629+06:00 lab-target sshd-session[306]: pam_env(sshd:session): Unable to open env file: /etc/default/locale
+2026-12-25T10:03:39.489177+06:00 lab-target sudo:     dave : PWD=/home/dave ; USER=root ; COMMAND=/usr/sbin/useradd -m -s /usr/sbin/nologin contractor
+2026-12-25T10:03:39.489356+06:00 lab-target sudo: pam_unix(sudo:session): session opened for user root(uid=0) by dave(uid=1002)
+2026-12-25T10:03:39.493223+06:00 lab-target useradd[326]: new group: name=contractor, GID=1005
+2026-12-25T10:03:39.493269+06:00 lab-target useradd[326]: new user: name=contractor, UID=1005, GID=1005, home=/home/contractor, shell=/usr/sbin/nologin, from=none
+2026-12-25T10:03:39.500739+06:00 lab-target sudo: pam_unix(sudo:session): session closed for user root
+2026-12-25T10:03:39.558944+06:00 lab-target sudo:     dave : PWD=/home/dave ; USER=root ; COMMAND=/usr/sbin/chpasswd
+2026-12-25T10:03:39.559109+06:00 lab-target sudo: pam_unix(sudo:session): session opened for user root(uid=0) by dave(uid=1002)
+2026-12-25T10:03:39.578085+06:00 lab-target chpasswd[336]: pam_unix(chpasswd:chauthtok): password changed for contractor
+2026-12-25T10:03:39.578620+06:00 lab-target sudo: pam_unix(sudo:session): session closed for user root
+2026-12-25T10:03:39.635556+06:00 lab-target sudo:     dave : PWD=/home/dave ; USER=root ; COMMAND=/usr/sbin/usermod -s /bin/bash contractor
+2026-12-25T10:03:39.635775+06:00 lab-target sudo: pam_unix(sudo:session): session opened for user root(uid=0) by dave(uid=1002)
+2026-12-25T10:03:39.638138+06:00 lab-target usermod[346]: change user 'contractor' shell from '/usr/sbin/nologin' to '/bin/bash'
+2026-12-25T10:03:39.640588+06:00 lab-target sudo: pam_unix(sudo:session): session closed for user root
+2026-12-25T10:03:39.641354+06:00 lab-target sshd-session[319]: Received disconnect from 172.30.0.22 port 48966:11: disconnected by user
+2026-12-25T10:03:39.641507+06:00 lab-target sshd-session[319]: Disconnected from user dave 172.30.0.22 port 48966
+2026-12-25T10:03:39.641885+06:00 lab-target sshd-session[306]: pam_unix(sshd:session): session closed for user dave
+2026-12-25T10:03:39.739160+06:00 lab-target sshd-session[351]: Accepted password for contractor from 172.30.0.22 port 48976 ssh2
+2026-12-25T10:03:39.739953+06:00 lab-target sshd-session[351]: pam_unix(sshd:session): session opened for user contractor(uid=1005) by contractor(uid=0)
+2026-12-25T10:03:39.742903+06:00 lab-target sshd-session[351]: pam_env(sshd:session): Unable to open env file: /etc/default/locale
+2026-12-25T10:03:39.842726+06:00 lab-target passwd[362]: pam_unix(passwd:chauthtok): password changed for contractor
+2026-12-25T10:03:39.843314+06:00 lab-target sshd-session[359]: Received disconnect from 172.30.0.22 port 48976:11: disconnected by user
+2026-12-25T10:03:39.843451+06:00 lab-target sshd-session[359]: Disconnected from user contractor 172.30.0.22 port 48976
+2026-12-25T10:03:39.843765+06:00 lab-target sshd-session[351]: pam_unix(sshd:session): session closed for user contractor
+2026-12-25T10:03:39.925889+06:00 lab-target sshd-session[368]: Accepted publickey for dave from 172.30.0.22 port 48990 ssh2: ED25519 SHA256:7fHOfN/9bw+zshzG39nQBH7aeMvXb6KDYxrOzb9+IA4
+2026-12-25T10:03:39.926516+06:00 lab-target sshd-session[368]: pam_unix(sshd:session): session opened for user dave(uid=1002) by dave(uid=0)
+2026-12-25T10:03:39.929273+06:00 lab-target sshd-session[368]: pam_env(sshd:session): Unable to open env file: /etc/default/locale
+2026-12-25T10:03:39.989037+06:00 lab-target sudo:     dave : PWD=/home/dave ; USER=root ; COMMAND=/usr/sbin/chpasswd
+2026-12-25T10:03:39.989221+06:00 lab-target sudo: pam_unix(sudo:session): session opened for user root(uid=0) by dave(uid=1002)
+2026-12-25T10:03:40.019101+06:00 lab-target chpasswd[382]: pam_unix(chpasswd:chauthtok): password changed for alice
+2026-12-25T10:03:40.019680+06:00 lab-target sudo: pam_unix(sudo:session): session closed for user root
+2026-12-25T10:03:40.077082+06:00 lab-target sudo:     dave : PWD=/home/dave ; USER=root ; COMMAND=/usr/sbin/usermod -o -u 0 games
+2026-12-25T10:03:40.077271+06:00 lab-target sudo: pam_unix(sudo:session): session opened for user root(uid=0) by dave(uid=1002)
+2026-12-25T10:03:40.079917+06:00 lab-target usermod[392]: change user 'games' UID from '5' to '0'
+2026-12-25T10:03:40.082491+06:00 lab-target sudo: pam_unix(sudo:session): session closed for user root
+2026-12-25T10:03:42.143288+06:00 lab-target sudo:     dave : PWD=/home/dave ; USER=root ; COMMAND=/usr/sbin/userdel -r contractor
+2026-12-25T10:03:42.143494+06:00 lab-target sudo: pam_unix(sudo:session): session opened for user root(uid=0) by dave(uid=1002)
+2026-12-25T10:03:42.147993+06:00 lab-target userdel[415]: delete user 'contractor'
+2026-12-25T10:03:42.148048+06:00 lab-target userdel[415]: removed group 'contractor' owned by 'contractor'
+2026-12-25T10:03:42.148062+06:00 lab-target userdel[415]: removed shadow group 'contractor' owned by 'contractor'
+2026-12-25T10:03:42.155772+06:00 lab-target sudo: pam_unix(sudo:session): session closed for user root
+2026-12-25T10:03:43.157188+06:00 lab-target sshd-session[375]: Received disconnect from 172.30.0.22 port 48990:11: disconnected by user
+2026-12-25T10:03:43.157360+06:00 lab-target sshd-session[375]: Disconnected from user dave 172.30.0.22 port 48990
+2026-12-25T10:03:43.157848+06:00 lab-target sshd-session[368]: pam_unix(sshd:session): session closed for user dave
+2026-12-25T10:03:43.977100+06:00 lab-target sshd-session[433]: Invalid user admin from 172.30.0.66 port 43206
+2026-12-25T10:03:43.978469+06:00 lab-target unix_chkpwd[440]: password check failed for user (root)
+2026-12-25T10:03:43.978610+06:00 lab-target sshd-session[432]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66  user=root
+2026-12-25T10:03:43.978730+06:00 lab-target sshd-session[433]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-25T10:03:43.978749+06:00 lab-target sshd-session[433]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
+2026-12-25T10:03:43.979075+06:00 lab-target sshd-session[434]: Invalid user test from 172.30.0.66 port 43216
+2026-12-25T10:03:43.980400+06:00 lab-target sshd-session[434]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-25T10:03:43.980420+06:00 lab-target sshd-session[434]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
+2026-12-25T10:03:43.982241+06:00 lab-target unix_chkpwd[441]: password check failed for user (root)
+2026-12-25T10:03:43.982398+06:00 lab-target sshd-session[435]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66  user=root
+2026-12-25T10:03:45.963011+06:00 lab-target sshd-session[432]: Failed password for root from 172.30.0.66 port 43208 ssh2
+2026-12-25T10:03:45.982744+06:00 lab-target sshd-session[435]: Failed password for root from 172.30.0.66 port 43230 ssh2
+2026-12-25T10:03:46.132906+06:00 lab-target sshd-session[433]: Failed password for invalid user admin from 172.30.0.66 port 43206 ssh2
+2026-12-25T10:03:46.185390+06:00 lab-target sshd-session[432]: Connection closed by authenticating user root 172.30.0.66 port 43208 [preauth]
+2026-12-25T10:03:46.188232+06:00 lab-target sshd-session[435]: Connection closed by authenticating user root 172.30.0.66 port 43230 [preauth]
+2026-12-25T10:03:46.270034+06:00 lab-target sshd-session[433]: Connection closed by invalid user admin 172.30.0.66 port 43206 [preauth]
+2026-12-25T10:03:46.537364+06:00 lab-target sshd-session[434]: Failed password for invalid user test from 172.30.0.66 port 43216 ssh2
+2026-12-25T10:03:46.900600+06:00 lab-target sshd-session[434]: Connection closed by invalid user test 172.30.0.66 port 43216 [preauth]
+2026-12-25T10:03:46.973152+06:00 lab-target sshd-session[460]: Invalid user oracle from 172.30.0.66 port 44800
+2026-12-25T10:03:46.974931+06:00 lab-target sshd-session[460]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-25T10:03:46.974952+06:00 lab-target sshd-session[460]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
+2026-12-25T10:03:46.976532+06:00 lab-target unix_chkpwd[468]: password check failed for user (root)
+2026-12-25T10:03:46.976748+06:00 lab-target sshd-session[462]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66  user=root
+2026-12-25T10:03:46.979087+06:00 lab-target sshd-session[463]: Invalid user ubuntu from 172.30.0.66 port 44798
+2026-12-25T10:03:46.979391+06:00 lab-target unix_chkpwd[469]: password check failed for user (root)
+2026-12-25T10:03:46.979560+06:00 lab-target sshd-session[461]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66  user=root
+2026-12-25T10:03:46.980551+06:00 lab-target sshd-session[463]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-25T10:03:46.980566+06:00 lab-target sshd-session[463]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
+2026-12-25T10:03:48.845250+06:00 lab-target sshd-session[463]: Failed password for invalid user ubuntu from 172.30.0.66 port 44798 ssh2
+2026-12-25T10:03:49.187966+06:00 lab-target sshd-session[462]: Failed password for root from 172.30.0.66 port 44796 ssh2
+2026-12-25T10:03:49.245269+06:00 lab-target sshd-session[460]: Failed password for invalid user oracle from 172.30.0.66 port 44800 ssh2
+2026-12-25T10:03:49.292601+06:00 lab-target sshd-session[463]: Connection closed by invalid user ubuntu 172.30.0.66 port 44798 [preauth]
+2026-12-25T10:03:49.336913+06:00 lab-target sshd-session[461]: Failed password for root from 172.30.0.66 port 44802 ssh2
+2026-12-25T10:03:49.796871+06:00 lab-target sshd-session[460]: Connection closed by invalid user oracle 172.30.0.66 port 44800 [preauth]
+2026-12-25T10:03:51.390072+06:00 lab-target sshd-session[462]: Connection closed by authenticating user root 172.30.0.66 port 44796 [preauth]
+2026-12-25T10:03:51.392659+06:00 lab-target sshd-session[461]: Connection closed by authenticating user root 172.30.0.66 port 44802 [preauth]
+2026-12-25T10:03:51.464117+06:00 lab-target sshd-session[494]: Invalid user postgres from 172.30.0.66 port 44830
+2026-12-25T10:03:51.465548+06:00 lab-target sshd-session[494]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-25T10:03:51.465566+06:00 lab-target sshd-session[494]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
+2026-12-25T10:03:51.466090+06:00 lab-target sshd-session[495]: Invalid user guest from 172.30.0.66 port 44846
+2026-12-25T10:03:51.467476+06:00 lab-target sshd-session[495]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-25T10:03:51.467496+06:00 lab-target sshd-session[495]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
+2026-12-25T10:03:51.469175+06:00 lab-target sshd-session[497]: Invalid user pi from 172.30.0.66 port 44852
+2026-12-25T10:03:51.470586+06:00 lab-target sshd-session[497]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-25T10:03:51.470602+06:00 lab-target sshd-session[497]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
+2026-12-25T10:03:51.470684+06:00 lab-target unix_chkpwd[502]: password check failed for user (root)
+2026-12-25T10:03:51.470834+06:00 lab-target sshd-session[496]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66  user=root
+2026-12-25T10:03:53.254064+06:00 lab-target sshd-session[496]: Failed password for root from 172.30.0.66 port 44848 ssh2
+2026-12-25T10:03:53.516110+06:00 lab-target sshd-session[494]: Failed password for invalid user postgres from 172.30.0.66 port 44830 ssh2
+2026-12-25T10:03:53.676564+06:00 lab-target sshd-session[496]: Connection closed by authenticating user root 172.30.0.66 port 44848 [preauth]
+2026-12-25T10:03:53.809001+06:00 lab-target sshd-session[497]: Failed password for invalid user pi from 172.30.0.66 port 44852 ssh2
+2026-12-25T10:03:53.940103+06:00 lab-target sshd-session[495]: Failed password for invalid user guest from 172.30.0.66 port 44846 ssh2
+2026-12-25T10:03:54.375952+06:00 lab-target sshd-session[494]: Connection closed by invalid user postgres 172.30.0.66 port 44830 [preauth]
+2026-12-25T10:03:55.078735+06:00 lab-target sshd-session[497]: Connection closed by invalid user pi 172.30.0.66 port 44852 [preauth]
+2026-12-25T10:03:56.159007+06:00 lab-target sshd-session[495]: Connection closed by invalid user guest 172.30.0.66 port 44846 [preauth]
+2026-12-25T10:03:56.231123+06:00 lab-target sshd-session[533]: Invalid user ftpuser from 172.30.0.66 port 51728
+2026-12-25T10:03:56.232508+06:00 lab-target sshd-session[533]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-25T10:03:56.232526+06:00 lab-target sshd-session[533]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
+2026-12-25T10:03:56.235392+06:00 lab-target unix_chkpwd[541]: password check failed for user (root)
+2026-12-25T10:03:56.235542+06:00 lab-target sshd-session[534]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66  user=root
+2026-12-25T10:03:56.237073+06:00 lab-target sshd-session[535]: Invalid user git from 172.30.0.66 port 51744
+2026-12-25T10:03:56.237406+06:00 lab-target sshd-session[536]: Invalid user admin from 172.30.0.66 port 51750
+2026-12-25T10:03:56.238741+06:00 lab-target sshd-session[535]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-25T10:03:56.238759+06:00 lab-target sshd-session[535]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
+2026-12-25T10:03:56.238992+06:00 lab-target sshd-session[536]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-25T10:03:56.239009+06:00 lab-target sshd-session[536]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
+2026-12-25T10:03:57.950269+06:00 lab-target sshd-session[535]: Failed password for invalid user git from 172.30.0.66 port 51744 ssh2
+2026-12-25T10:03:58.406978+06:00 lab-target sshd-session[533]: Failed password for invalid user ftpuser from 172.30.0.66 port 51728 ssh2
+2026-12-25T10:03:58.520718+06:00 lab-target sshd-session[536]: Failed password for invalid user admin from 172.30.0.66 port 51750 ssh2
+2026-12-25T10:03:58.530353+06:00 lab-target sshd-session[536]: Connection closed by invalid user admin 172.30.0.66 port 51750 [preauth]
+2026-12-25T10:03:58.568739+06:00 lab-target sshd-session[534]: Failed password for root from 172.30.0.66 port 51726 ssh2
+2026-12-25T10:03:58.575186+06:00 lab-target sshd-session[535]: Connection closed by invalid user git 172.30.0.66 port 51744 [preauth]
+2026-12-25T10:03:59.676716+06:00 lab-target sshd-session[533]: Connection closed by invalid user ftpuser 172.30.0.66 port 51728 [preauth]
+2026-12-25T10:04:00.649000+06:00 lab-target sshd-session[534]: Connection closed by authenticating user root 172.30.0.66 port 51726 [preauth]
+2026-12-25T10:04:00.721127+06:00 lab-target sshd-session[566]: Invalid user user from 172.30.0.66 port 51754
+2026-12-25T10:04:00.722566+06:00 lab-target sshd-session[566]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-25T10:04:00.722583+06:00 lab-target sshd-session[566]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
+2026-12-25T10:04:00.725218+06:00 lab-target sshd-session[568]: Invalid user admin from 172.30.0.66 port 51766
+2026-12-25T10:04:00.726878+06:00 lab-target sshd-session[568]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-25T10:04:00.726898+06:00 lab-target sshd-session[568]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66 
+2026-12-25T10:04:00.727889+06:00 lab-target unix_chkpwd[574]: password check failed for user (root)
+2026-12-25T10:04:00.728050+06:00 lab-target sshd-session[567]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66  user=root
+2026-12-25T10:04:00.729458+06:00 lab-target unix_chkpwd[575]: password check failed for user (root)
+2026-12-25T10:04:00.729613+06:00 lab-target sshd-session[569]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.66  user=root
+2026-12-25T10:04:02.183332+06:00 lab-target sshd-session[569]: Failed password for root from 172.30.0.66 port 51778 ssh2
+2026-12-25T10:04:02.438071+06:00 lab-target sshd-session[567]: Failed password for root from 172.30.0.66 port 51756 ssh2
+2026-12-25T10:04:02.483327+06:00 lab-target sshd-session[566]: Failed password for invalid user user from 172.30.0.66 port 51754 ssh2
+2026-12-25T10:04:02.741924+06:00 lab-target sshd-session[568]: Failed password for invalid user admin from 172.30.0.66 port 51766 ssh2
+2026-12-25T10:04:02.933770+06:00 lab-target sshd-session[567]: Connection closed by authenticating user root 172.30.0.66 port 51756 [preauth]
+2026-12-25T10:04:02.935742+06:00 lab-target sshd-session[569]: Connection closed by authenticating user root 172.30.0.66 port 51778 [preauth]
+2026-12-25T10:04:03.018464+06:00 lab-target sshd-session[568]: Connection closed by invalid user admin 172.30.0.66 port 51766 [preauth]
+2026-12-25T10:04:03.994324+06:00 lab-target sshd-session[566]: Connection closed by invalid user user 172.30.0.66 port 51754 [preauth]
+2026-12-25T10:04:04.815473+06:00 lab-target unix_chkpwd[602]: password check failed for user (root)
+2026-12-25T10:04:04.815644+06:00 lab-target sshd-session[600]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=root
+2026-12-25T10:04:06.849532+06:00 lab-target sshd-session[600]: Failed password for root from 172.30.0.77 port 48026 ssh2
+2026-12-25T10:04:07.021563+06:00 lab-target sshd-session[600]: Connection closed by authenticating user root 172.30.0.77 port 48026 [preauth]
+2026-12-25T10:04:07.086427+06:00 lab-target unix_chkpwd[618]: password check failed for user (root)
+2026-12-25T10:04:07.086595+06:00 lab-target sshd-session[616]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=root
+2026-12-25T10:04:08.586150+06:00 lab-target sshd-session[616]: Failed password for root from 172.30.0.77 port 46974 ssh2
+2026-12-25T10:04:09.292568+06:00 lab-target sshd-session[616]: Connection closed by authenticating user root 172.30.0.77 port 46974 [preauth]
+2026-12-25T10:04:09.384612+06:00 lab-target unix_chkpwd[639]: password check failed for user (deploy)
+2026-12-25T10:04:09.384826+06:00 lab-target sshd-session[637]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=deploy
+2026-12-25T10:04:11.206231+06:00 lab-target sshd-session[637]: Failed password for deploy from 172.30.0.77 port 46982 ssh2
+2026-12-25T10:04:12.199923+06:00 lab-target sshd-session[637]: Connection closed by authenticating user deploy 172.30.0.77 port 46982 [preauth]
+2026-12-25T10:04:12.294717+06:00 lab-target unix_chkpwd[654]: password check failed for user (deploy)
+2026-12-25T10:04:12.294983+06:00 lab-target sshd-session[652]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=deploy
+2026-12-25T10:04:13.873904+06:00 lab-target sshd-session[652]: Failed password for deploy from 172.30.0.77 port 46986 ssh2
+2026-12-25T10:04:15.106927+06:00 lab-target sshd-session[652]: Connection closed by authenticating user deploy 172.30.0.77 port 46986 [preauth]
+2026-12-25T10:04:15.199685+06:00 lab-target unix_chkpwd[675]: password check failed for user (deploy)
+2026-12-25T10:04:15.199866+06:00 lab-target sshd-session[673]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=deploy
+2026-12-25T10:04:17.615575+06:00 lab-target sshd-session[673]: Failed password for deploy from 172.30.0.77 port 46988 ssh2
+2026-12-25T10:04:18.015141+06:00 lab-target sshd-session[673]: Connection closed by authenticating user deploy 172.30.0.77 port 46988 [preauth]
+2026-12-25T10:04:18.107660+06:00 lab-target unix_chkpwd[695]: password check failed for user (deploy)
+2026-12-25T10:04:18.107928+06:00 lab-target sshd-session[693]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=deploy
+2026-12-25T10:04:20.476395+06:00 lab-target sshd-session[693]: Failed password for deploy from 172.30.0.77 port 44744 ssh2
+2026-12-25T10:04:20.922940+06:00 lab-target sshd-session[693]: Connection closed by authenticating user deploy 172.30.0.77 port 44744 [preauth]
+2026-12-25T10:04:21.015875+06:00 lab-target unix_chkpwd[716]: password check failed for user (deploy)
+2026-12-25T10:04:21.016072+06:00 lab-target sshd-session[714]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=deploy
+2026-12-25T10:04:22.606027+06:00 lab-target sshd-session[714]: Failed password for deploy from 172.30.0.77 port 44752 ssh2
+2026-12-25T10:04:23.830850+06:00 lab-target sshd-session[714]: Connection closed by authenticating user deploy 172.30.0.77 port 44752 [preauth]
+2026-12-25T10:04:23.922975+06:00 lab-target unix_chkpwd[737]: password check failed for user (deploy)
+2026-12-25T10:04:23.923154+06:00 lab-target sshd-session[735]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=deploy
+2026-12-25T10:04:26.362555+06:00 lab-target sshd-session[735]: Failed password for deploy from 172.30.0.77 port 44758 ssh2
+2026-12-25T10:04:26.737821+06:00 lab-target sshd-session[735]: Connection closed by authenticating user deploy 172.30.0.77 port 44758 [preauth]
+2026-12-25T10:04:26.829456+06:00 lab-target unix_chkpwd[758]: password check failed for user (deploy)
+2026-12-25T10:04:26.829625+06:00 lab-target sshd-session[756]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=deploy
+2026-12-25T10:04:28.566796+06:00 lab-target sshd-session[756]: Failed password for deploy from 172.30.0.77 port 60542 ssh2
+2026-12-25T10:04:29.645191+06:00 lab-target sshd-session[756]: Connection closed by authenticating user deploy 172.30.0.77 port 60542 [preauth]
+2026-12-25T10:04:29.738065+06:00 lab-target unix_chkpwd[773]: password check failed for user (deploy)
+2026-12-25T10:04:29.738268+06:00 lab-target sshd-session[771]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.77  user=deploy
+2026-12-25T10:04:31.724596+06:00 lab-target sshd-session[771]: Failed password for deploy from 172.30.0.77 port 60544 ssh2
+2026-12-25T10:04:32.553074+06:00 lab-target sshd-session[771]: Connection closed by authenticating user deploy 172.30.0.77 port 60544 [preauth]
+2026-12-25T10:04:32.662397+06:00 lab-target sshd-session[792]: Accepted password for deploy from 172.30.0.77 port 60558 ssh2
+2026-12-25T10:04:32.663202+06:00 lab-target sshd-session[792]: pam_unix(sshd:session): session opened for user deploy(uid=1003) by deploy(uid=0)
+2026-12-25T10:04:32.666023+06:00 lab-target sshd-session[792]: pam_env(sshd:session): Unable to open env file: /etc/default/locale
+2026-12-25T10:04:32.725500+06:00 lab-target sudo:   deploy : PWD=/home/deploy ; USER=root ; COMMAND=/usr/bin/id
+2026-12-25T10:04:32.725704+06:00 lab-target sudo: pam_unix(sudo:session): session opened for user root(uid=0) by deploy(uid=1003)
+2026-12-25T10:04:32.726670+06:00 lab-target sudo: pam_unix(sudo:session): session closed for user root
+2026-12-25T10:04:34.733672+06:00 lab-target sudo:   deploy : PWD=/home/deploy ; USER=root ; COMMAND=/usr/sbin/useradd -m -s /bin/bash -G sudo sysupdate
+2026-12-25T10:04:34.733879+06:00 lab-target sudo: pam_unix(sudo:session): session opened for user root(uid=0) by deploy(uid=1003)
+2026-12-25T10:04:34.740218+06:00 lab-target useradd[824]: new group: name=sysupdate, GID=1005
+2026-12-25T10:04:34.740291+06:00 lab-target useradd[824]: new user: name=sysupdate, UID=1005, GID=1005, home=/home/sysupdate, shell=/bin/bash, from=none
+2026-12-25T10:04:34.740350+06:00 lab-target useradd[824]: add 'sysupdate' to group 'sudo'
+2026-12-25T10:04:34.740367+06:00 lab-target useradd[824]: add 'sysupdate' to shadow group 'sudo'
+2026-12-25T10:04:34.748443+06:00 lab-target sudo: pam_unix(sudo:session): session closed for user root
+2026-12-25T10:04:36.749921+06:00 lab-target sshd-session[800]: Received disconnect from 172.30.0.77 port 60558:11: disconnected by user
+2026-12-25T10:04:36.750110+06:00 lab-target sshd-session[800]: Disconnected from user deploy 172.30.0.77 port 60558
+2026-12-25T10:04:36.750602+06:00 lab-target sshd-session[792]: pam_unix(sshd:session): session closed for user deploy
+2026-12-25T10:04:37.622590+06:00 lab-target unix_chkpwd[849]: password check failed for user (alice)
+2026-12-25T10:04:37.622821+06:00 lab-target sshd-session[847]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=alice
+2026-12-25T10:04:39.884728+06:00 lab-target sshd-session[847]: Failed password for alice from 172.30.0.88 port 45488 ssh2
+2026-12-25T10:04:40.419330+06:00 lab-target sshd-session[847]: Connection closed by authenticating user alice 172.30.0.88 port 45488 [preauth]
+2026-12-25T10:04:40.511726+06:00 lab-target unix_chkpwd[870]: password check failed for user (bob)
+2026-12-25T10:04:40.511929+06:00 lab-target sshd-session[868]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=bob
+2026-12-25T10:04:42.784202+06:00 lab-target sshd-session[868]: Failed password for bob from 172.30.0.88 port 45490 ssh2
+2026-12-25T10:04:43.617194+06:00 lab-target sshd-session[868]: Connection closed by authenticating user bob 172.30.0.88 port 45490 [preauth]
+2026-12-25T10:04:43.708680+06:00 lab-target unix_chkpwd[892]: password check failed for user (dave)
+2026-12-25T10:04:43.708897+06:00 lab-target sshd-session[890]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=dave
+2026-12-25T10:04:45.437193+06:00 lab-target sshd-session[890]: Failed password for dave from 172.30.0.88 port 45504 ssh2
+2026-12-25T10:04:45.848878+06:00 lab-target sshd-session[890]: Connection closed by authenticating user dave 172.30.0.88 port 45504 [preauth]
+2026-12-25T10:04:45.940671+06:00 lab-target unix_chkpwd[907]: password check failed for user (deploy)
+2026-12-25T10:04:45.940897+06:00 lab-target sshd-session[905]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=deploy
+2026-12-25T10:04:48.380300+06:00 lab-target sshd-session[905]: Failed password for deploy from 172.30.0.88 port 45516 ssh2
+2026-12-25T10:04:48.756204+06:00 lab-target sshd-session[905]: Connection closed by authenticating user deploy 172.30.0.88 port 45516 [preauth]
+2026-12-25T10:04:48.820414+06:00 lab-target unix_chkpwd[928]: password check failed for user (backup)
+2026-12-25T10:04:48.820576+06:00 lab-target sshd-session[926]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=backup
+2026-12-25T10:04:50.921895+06:00 lab-target sshd-session[926]: Failed password for backup from 172.30.0.88 port 34948 ssh2
+2026-12-25T10:04:52.741039+06:00 lab-target sshd-session[926]: Connection closed by authenticating user backup 172.30.0.88 port 34948 [preauth]
+2026-12-25T10:04:52.806415+06:00 lab-target unix_chkpwd[955]: password check failed for user (www-data)
+2026-12-25T10:04:52.806578+06:00 lab-target sshd-session[953]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=www-data
+2026-12-25T10:04:55.119161+06:00 lab-target sshd-session[953]: Failed password for www-data from 172.30.0.88 port 34962 ssh2
+2026-12-25T10:04:55.734009+06:00 lab-target sshd-session[953]: Connection closed by authenticating user www-data 172.30.0.88 port 34962 [preauth]
+2026-12-25T10:04:55.800631+06:00 lab-target unix_chkpwd[976]: password check failed for user (mail)
+2026-12-25T10:04:55.800830+06:00 lab-target sshd-session[974]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=mail
+2026-12-25T10:04:57.833740+06:00 lab-target sshd-session[974]: Failed password for mail from 172.30.0.88 port 34978 ssh2
+2026-12-25T10:04:59.131102+06:00 lab-target sshd-session[974]: Connection closed by authenticating user mail 172.30.0.88 port 34978 [preauth]
+2026-12-25T10:04:59.196654+06:00 lab-target unix_chkpwd[997]: password check failed for user (news)
+2026-12-25T10:04:59.196845+06:00 lab-target sshd-session[995]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=news
+2026-12-25T10:05:00.737464+06:00 lab-target sshd-session[995]: Failed password for news from 172.30.0.88 port 54876 ssh2
+2026-12-25T10:05:01.454539+06:00 lab-target sshd-session[995]: Connection closed by authenticating user news 172.30.0.88 port 54876 [preauth]
+2026-12-25T10:05:01.519616+06:00 lab-target unix_chkpwd[1013]: password check failed for user (proxy)
+2026-12-25T10:05:01.519808+06:00 lab-target sshd-session[1011]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=proxy
+2026-12-25T10:05:03.412781+06:00 lab-target sshd-session[1011]: Failed password for proxy from 172.30.0.88 port 54890 ssh2
+2026-12-25T10:05:03.583276+06:00 lab-target sshd-session[1011]: Connection closed by authenticating user proxy 172.30.0.88 port 54890 [preauth]
+2026-12-25T10:05:03.648510+06:00 lab-target unix_chkpwd[1028]: password check failed for user (list)
+2026-12-25T10:05:03.648682+06:00 lab-target sshd-session[1026]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.88  user=list
+2026-12-25T10:05:05.370831+06:00 lab-target sshd-session[1026]: Failed password for list from 172.30.0.88 port 54898 ssh2
+2026-12-25T10:05:05.838120+06:00 lab-target sshd-session[1026]: Connection closed by authenticating user list 172.30.0.88 port 54898 [preauth]
+2026-12-25T10:05:06.709396+06:00 lab-target unix_chkpwd[1049]: password check failed for user (dave)
+2026-12-25T10:05:06.709593+06:00 lab-target sshd-session[1047]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.101  user=dave
+2026-12-25T10:05:08.580322+06:00 lab-target sshd-session[1047]: Failed password for dave from 172.30.0.101 port 55880 ssh2
+2026-12-25T10:05:08.850180+06:00 lab-target sshd-session[1047]: Connection closed by authenticating user dave 172.30.0.101 port 55880 [preauth]
+2026-12-25T10:05:08.943844+06:00 lab-target unix_chkpwd[1070]: password check failed for user (dave)
+2026-12-25T10:05:08.944031+06:00 lab-target sshd-session[1062]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.101  user=dave
+2026-12-25T10:05:11.570128+06:00 lab-target sshd-session[1062]: Failed password for dave from 172.30.0.101 port 55888 ssh2
+2026-12-25T10:05:13.253530+06:00 lab-target sshd-session[1062]: Connection closed by authenticating user dave 172.30.0.101 port 55888 [preauth]
+2026-12-25T10:05:14.103951+06:00 lab-target unix_chkpwd[1104]: password check failed for user (dave)
+2026-12-25T10:05:14.104160+06:00 lab-target sshd-session[1102]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.102  user=dave
+2026-12-25T10:05:15.592712+06:00 lab-target sshd-session[1102]: Failed password for dave from 172.30.0.102 port 52988 ssh2
+2026-12-25T10:05:16.244815+06:00 lab-target sshd-session[1102]: Connection closed by authenticating user dave 172.30.0.102 port 52988 [preauth]
+2026-12-25T10:05:16.336043+06:00 lab-target unix_chkpwd[1119]: password check failed for user (dave)
+2026-12-25T10:05:16.336211+06:00 lab-target sshd-session[1117]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.102  user=dave
+2026-12-25T10:05:19.023946+06:00 lab-target sshd-session[1117]: Failed password for dave from 172.30.0.102 port 48154 ssh2
+2026-12-25T10:05:20.645419+06:00 lab-target sshd-session[1117]: Connection closed by authenticating user dave 172.30.0.102 port 48154 [preauth]
+2026-12-25T10:05:21.522912+06:00 lab-target unix_chkpwd[1152]: password check failed for user (dave)
+2026-12-25T10:05:21.523107+06:00 lab-target sshd-session[1150]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.103  user=dave
+2026-12-25T10:05:23.290791+06:00 lab-target sshd-session[1150]: Failed password for dave from 172.30.0.103 port 32966 ssh2
+2026-12-25T10:05:23.663774+06:00 lab-target sshd-session[1150]: Connection closed by authenticating user dave 172.30.0.103 port 32966 [preauth]
+2026-12-25T10:05:23.755437+06:00 lab-target unix_chkpwd[1167]: password check failed for user (dave)
+2026-12-25T10:05:23.755610+06:00 lab-target sshd-session[1165]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.103  user=dave
+2026-12-25T10:05:25.548380+06:00 lab-target sshd-session[1165]: Failed password for dave from 172.30.0.103 port 32980 ssh2
+2026-12-25T10:05:25.896051+06:00 lab-target sshd-session[1165]: Connection closed by authenticating user dave 172.30.0.103 port 32980 [preauth]
+2026-12-25T10:05:26.741953+06:00 lab-target unix_chkpwd[1188]: password check failed for user (dave)
+2026-12-25T10:05:26.742166+06:00 lab-target sshd-session[1186]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.104  user=dave
+2026-12-25T10:05:28.439788+06:00 lab-target sshd-session[1186]: Failed password for dave from 172.30.0.104 port 58374 ssh2
+2026-12-25T10:05:28.882760+06:00 lab-target sshd-session[1186]: Connection closed by authenticating user dave 172.30.0.104 port 58374 [preauth]
+2026-12-25T10:05:28.975193+06:00 lab-target unix_chkpwd[1203]: password check failed for user (dave)
+2026-12-25T10:05:28.975365+06:00 lab-target sshd-session[1201]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.104  user=dave
+2026-12-25T10:05:31.238840+06:00 lab-target sshd-session[1201]: Failed password for dave from 172.30.0.104 port 58390 ssh2
+2026-12-25T10:05:33.284488+06:00 lab-target sshd-session[1201]: Connection closed by authenticating user dave 172.30.0.104 port 58390 [preauth]
+2026-12-25T10:05:34.153050+06:00 lab-target unix_chkpwd[1236]: password check failed for user (dave)
+2026-12-25T10:05:34.153232+06:00 lab-target sshd-session[1234]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.105  user=dave
+2026-12-25T10:05:35.677378+06:00 lab-target sshd-session[1234]: Failed password for dave from 172.30.0.105 port 51268 ssh2
+2026-12-25T10:05:36.293891+06:00 lab-target sshd-session[1234]: Connection closed by authenticating user dave 172.30.0.105 port 51268 [preauth]
+2026-12-25T10:05:36.385409+06:00 lab-target unix_chkpwd[1251]: password check failed for user (dave)
+2026-12-25T10:05:36.385588+06:00 lab-target sshd-session[1249]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=172.30.0.105  user=dave
+2026-12-25T10:05:38.923168+06:00 lab-target sshd-session[1249]: Failed password for dave from 172.30.0.105 port 33580 ssh2
+2026-12-25T10:05:40.694474+06:00 lab-target sshd-session[1249]: Connection closed by authenticating user dave 172.30.0.105 port 33580 [preauth]
