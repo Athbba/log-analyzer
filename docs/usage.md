@@ -203,6 +203,7 @@ Rules:
   distributed      one account guessed from 4+ sources (8+ failures) within 1h
   new source       a login from a network the user hasn't logged in from before (after 24h of learning)
   new key          a login with an SSH key the user hasn't used before (after 24h of learning)
+  sudo abuse       6+ wrong sudo passwords, a command sudo refused, or a risky one; worse after a suspicious login
   log tampering    no lines for 2h, time going back 5m+, NUL bytes, or truncation
 
 HIGH    198.51.100.23

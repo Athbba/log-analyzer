@@ -129,6 +129,14 @@ having looked, or having missed the attack.
 - [x] `new-key` rule: keys new for a user, high after a break-in to the account ([ADR-0026](docs/adr/0026-new-ssh-keys.md)). *Check: positive tests and lookalikes; caps and restarts; 16 planted bugs caught.*
 - [x] Planted keys and harmless new keys in the labelled corpus. *Check: `npm run eval`; 17 of 20 found, the same 129 of the other attacks alerted on.*
 
+## Sudo abuse (`claude/sudo-abuse-*`)
+
+- [x] The parser reads the commands sudo refused. *Check: every reason, with lookalikes that must not match.*
+- [x] `sudo-abuse` rule: wrong passwords, refused and risky commands, worse after a suspicious login ([ADR-0027](docs/adr/0027-sudo-abuse.md)). *Check: positive tests and lookalikes; caps; 92% of mutants caught in the new files; browser review of its findings.*
+- [x] Sudo attacks and harmless sudo use in the labelled corpus. *Check: `npm run eval`; 46 of 51 found, the attacks measured before still alerted on.*
+- [x] A lab scenario with a real sudo. *Check: `lab-e2e` in CI.*
+- [ ] Record that scenario in the committed fixture. *Check: `npm run lab:fixture`, then remove `inFixture` from the labels.*
+
 ## Deferred
 
 - [ ] Dashboard sorting, pagination past the caps, exports, a per-source page, run comparison, a manual theme switch. *Check: each its own tested change.*

@@ -6,7 +6,7 @@ Back to the [README](../README.md). Each rule's tuning and false positives are i
 
 ## Measured quality
 
-On a labelled corpus of 40 synthetic three-day logs (203 attacks, many deliberately below the thresholds, plus benign lookalikes) and on the Docker-lab recording, with default settings ([full results](evaluation.md), regenerated and checked by CI):
+On a labelled corpus of 40 synthetic three-day logs (254 attacks, many deliberately below the thresholds, plus benign lookalikes) and on the Docker-lab recording, with default settings ([full results](evaluation.md), regenerated and checked by CI):
 
 | Rule | Recall | Precision | Where it misses / what trips it |
 |---|---|---|---|
@@ -14,11 +14,12 @@ On a labelled corpus of 40 synthetic three-day logs (203 attacks, many deliberat
 | Password spray | 69% | 100% | misses sprays of 3–5 accounts (below the default of 6) |
 | Distributed brute force | 59% | 61% | misses 2–3 sources; trips on a misconfigured internal service, mostly at low severity (100% precision once internal networks are trusted) |
 | Possible breach (high) | 96% | 100% | misses a break-in whose lines were wiped |
-| New source | 100% | 52% | trips on travel and on the first users through an office NAT; inherent, hence never high, and low in all of these cases |
+| New source | 100% | 59% | trips on travel and on the first users through an office NAT; inherent, hence never high, and low in all of these cases |
 | New key | 85% | 30% | misses accounts that never logged in before; trips on new laptops and shared admin keys, at low severity unless the network is new too |
+| Sudo abuse | 90% | 65% | misses one refused command from a stolen key; trips on forgotten passwords, and at low severity on users and agents without sudo rights |
 | Log tampering | 96% | 76% | misses holes shorter than 2 hours; trips on maintenance downtime |
 
-Someone alerted on medium and high incidents, as with `--discord`, gets 149 alerts for these 40 logs, 10 of them false. Nine of the ten are from the new-key rule, eight of those a new laptop first used while travelling, which looks the same in the log as a planted key ([ADR-0026](adr/0026-new-ssh-keys.md)). [ADR-0022](adr/0022-fewer-false-alerts.md) has how the other rules got from 34 false alerts to 1.
+Someone alerted on medium and high incidents, as with `--discord`, gets 172 alerts for these 40 logs, 18 of them false. Nine of those are from the new-key rule, eight of them a new laptop first used while travelling, which looks the same in the log as a planted key ([ADR-0026](adr/0026-new-ssh-keys.md)). Another eight are someone who forgot their sudo password, which looks the same as someone guessing it ([ADR-0027](adr/0027-sudo-abuse.md)). [ADR-0022](adr/0022-fewer-false-alerts.md) has how the other rules got from 34 false alerts to 1.
 
 On the lab recording every labelled attack is caught with no false positives. The corpus was written by the same person as the rules, so it can only contain cases that were thought of: these numbers show where the thresholds sit, not how the tool will do on real traffic.
 
@@ -100,7 +101,7 @@ flowchart LR
     IN["auth.log<br/>file, stdin, --follow<br/>or --journal"] --> RD["line reader<br/>length cap, rotation"]
   end
   subgraph core["Functional core (pure)"]
-    PA["parser<br/>year resolver"] --> EN["engine<br/>9 rules, bounded state"]
+    PA["parser<br/>year resolver"] --> EN["engine<br/>10 rules, bounded state"]
     EN --> INC["incidents<br/>with ATT&CK labels"]
   end
   RD --> PA
@@ -154,7 +155,7 @@ The sample predates the newer rules, which find three more things in it. The new
 
 ### Real logs from a Docker lab
 
-The synthetic sample only contains formats the generator knows about, so the analyzer is also tested on logs written by the real software. [`lab/`](../lab/README.md) is a Docker Compose lab: a Debian 13 server running OpenSSH 10 and rsyslog, an office workstation, and attackers on nine addresses, on an internal network with no route out. Its scenarios are normal admin work, a dictionary attack, a break-in that ends with a backdoor sudo user, a password spray across ten accounts, and a distributed attack on one account from five addresses.
+The synthetic sample only contains formats the generator knows about, so the analyzer is also tested on logs written by the real software. [`lab/`](../lab/README.md) is a Docker Compose lab: a Debian 13 server running OpenSSH 10 and rsyslog, two office workstations, and attackers on nine addresses, on an internal network with no route out. Its scenarios are normal admin work, commands sudo refuses, a dictionary attack, a break-in that ends with a backdoor sudo user, a password spray across ten accounts, and a distributed attack on one account from five addresses.
 
 `npm run lab` builds it, plays the scenarios, copies out `/var/log/auth.log` and checks it against [labels](../test/fixtures/lab/labels.json). CI does this on every pull request, and one recorded run is committed as a test fixture. The lab confirmed that the parser handles current formats (`sshd-session`, sudo 1.9 lines with no `TTY=`, RFC 3339 timestamps). It also exposed a false positive, since fixed: on a shared office IP, a colleague's key login right after someone else's typo counted as a possible breach.
 
@@ -173,6 +174,8 @@ More than 260 tests using Node's built-in `node:test`. Run them with `npm test`.
 - `test/config.test.js`: the config file round trip, rejection of typos and wrong types, flags overriding the file, and the IP and network helpers.
 - `test/follow.test.js`: the follower on real files: partial lines, rotation by rename, copytruncate, truncation, a file that disappears.
 - `test/new-key.test.js`: SSH keys new for a user: severity by network and by earlier break-ins, shared keys, learning, limits, restarts, and a planted key from raw log lines to stored evidence.
+- `test/ssh-sessions.test.js`: which SSH sessions are open at a moment, including those whose end is never logged.
+- `test/sudo-abuse.test.js`: wrong passwords, refused and risky commands, everyday commands that are neither, the session's login, limits, and the report's wording.
 - `test/live-incidents.test.js`, `test/live.test.js`: incident events (one opened, one escalated), shutdown, truncation as tampering, the CLI with `--follow --json` and SIGTERM, `--discord` with the URL from `.env`, and a 100,000-line soak run with state bounded.
 - `test/resume.test.js`: restarting with `--state`: missed lines, attacks that span the restart, rotated, copied, gzipped and truncated logs, and SIGTERM and SIGKILL through the CLI.
 - `test/several-files.test.js`: a log split by logrotate, in any order, across New Year, and with files that are unreadable or there twice.
@@ -241,7 +244,7 @@ The plan and the reasoning behind it live in [SPEC.md](../SPEC.md) (goals, non-g
 ```text
 bin/analyze.js                  command line: options, reading the file or stdin, exit codes
 src/core/                       the pure core: parser, year inference, engine, rules, incidents, ATT&CK mapping
-src/core/rules/                 one file per detection (nine rules)
+src/core/rules/                 one file per detection (ten rules)
 src/io/                         reading lines from files and stdin; the streaming analysis
 src/io/follow.js, src/io/live.js  following a log through rotation; live mode
 src/io/state.js, rotated.js     carrying on after a restart: the state file, finding the position again
