@@ -82,7 +82,7 @@ The parser and the rules are pure functions: no files, network or clock. Everyth
 
 ## How it is tested
 
-- **More than 300 automated tests**, run on every pull request. Property tests check that no username an attacker picks can disguise an attempt.
+- **More than 400 automated tests**, run on every pull request. Property tests check that no username an attacker picks can disguise an attempt.
 - **Security scans:** CodeQL, plus [Semgrep rules](tools/semgrep/rules.yml) for this project's own hazards.
 - **Tests of the tests:** mutation testing breaks the detection code in about 4,700 small ways, and the tests notice 93% of them. A run below 80% fails.
 - **Real OpenSSH logs:** CI runs a Docker lab that attacks a real SSH server and checks the analyzer catches every attack.
