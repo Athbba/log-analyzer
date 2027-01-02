@@ -72,13 +72,13 @@ for one final visual check only; `AGENTS.md` stays out of commits.
 
 ## M5: Dashboard (`feat/m5-dashboard`)
 
-- [x] Server: 127.0.0.1 or ::1 only, Host check, CSP with no script, GET/HEAD only, read-only DB. No JSON API: `--json` and the SQLite file cover that ([ADR-0016](docs/adr/0016-local-read-only-dashboard.md)). *Check: HTTP tests for headers on every response, 405 for other methods, 421 for other Hosts, 404 for unknown paths, refusal to bind non-loopback.*
+- [x] Server: 127.0.0.1 or ::1 only, Host check, CSP with no script, GET/HEAD only, read-only DB. No JSON API: `--json` and the SQLite file cover that ([ADR-0016](adr/0016-local-read-only-dashboard.md)). *Check: HTTP tests for headers on every response, 405 for other methods, 421 for other Hosts, 404 for unknown paths, refusal to bind non-loopback.*
 - [x] UI: SVG timeline, incident drill-down to raw lines, filters by severity, rule and IP/username; `npm run dashboard`. *Check: rendered HTML tests; one visual check in the browser (screenshots in `docs/images/`).*
 - [x] Hostile-data tests. *Check: `<script>`, attribute breakouts and bidi overrides in usernames render as inert text on every page.*
 
 ## M6: ATT&CK (`feat/m6-attack`)
 
-- [x] Technique mapping in core; shown in all outputs. IDs checked against attack.mitre.org (ATT&CK v20, which moved T1070.002 to T1685.006) ([ADR-0017](docs/adr/0017-attack-labels.md)). *Check: tests per rule and per kind of account change; `attack` on every finding in the terminal report, `--json`, live JSON lines, SQLite and the dashboard.*
+- [x] Technique mapping in core; shown in all outputs. IDs checked against attack.mitre.org (ATT&CK v20, which moved T1070.002 to T1685.006) ([ADR-0017](adr/0017-attack-labels.md)). *Check: tests per rule and per kind of account change; `attack` on every finding in the terminal report, `--json`, live JSON lines, SQLite and the dashboard.*
 - [x] `docs/detections.md`: ATT&CK mapping table and a technique line per rule. *Check: test asserts every rule is in the table, every technique is linked, and local links resolve.*
 
 ## M7: Advanced quality (`feat/m7-quality`)
@@ -104,35 +104,35 @@ Inputs on which the analyzer reported "No suspicious activity found" without
 having looked, or having missed the attack.
 
 - [x] Gzipped logs are read; input with no recognized line exits 2. *Check: gzip gives the plain log's incidents from a file and stdin; cut-off gzip, other formats and a zero-filled log are errors and leave no stored run.*
-- [x] Attempts on key-only servers are counted ([ADR-0019](docs/adr/0019-connections-that-end-before-login.md)). *Check: brute force and breach found without a `Failed` line; the lab log gains no failures; evaluation unchanged; connection memory capped.*
+- [x] Attempts on key-only servers are counted ([ADR-0019](adr/0019-connections-that-end-before-login.md)). *Check: brute force and breach found without a `Failed` line; the lab log gains no failures; evaluation unchanged; connection memory capped.*
 
 ## Live mode survives restarts (`claude/live-restarts-*`)
 
-- [x] `--state`: carry on after a restart, through rotation, with learned networks ([ADR-0021](docs/adr/0021-surviving-a-restart.md)). *Check: restarting at 7 sets of points in the sample log gives the incidents of an uninterrupted run; rename, copytruncate, gzip and lost positions on real files; SIGTERM and SIGKILL through the CLI.*
+- [x] `--state`: carry on after a restart, through rotation, with learned networks ([ADR-0021](adr/0021-surviving-a-restart.md)). *Check: restarting at 7 sets of points in the sample log gives the incidents of an uninterrupted run; rename, copytruncate, gzip and lost positions on real files; SIGTERM and SIGKILL through the CLI.*
 - [x] systemd unit. *Check: `systemd-analyze verify`.*
 
 ## Fewer false alarms (`claude/fewer-false-alarms`)
 
 - [x] False alerts measured over all rules, by cause. *Check: `npm run eval`; 34 of 162 alerts false before.*
-- [x] Typos behind one address, expired credentials on internal hosts, moves between internal networks ([ADR-0022](docs/adr/0022-fewer-false-alerts.md)). *Check: 1 of 129 alerts false, the same 129 attacks alerted on, no rule's recall lower; 17 planted bugs caught.*
+- [x] Typos behind one address, expired credentials on internal hosts, moves between internal networks ([ADR-0022](adr/0022-fewer-false-alerts.md)). *Check: 1 of 129 alerts false, the same 129 attacks alerted on, no rule's recall lower; 17 planted bugs caught.*
 - [ ] Precision on public SSH logs, not kept in the repository.
 
 ## Real server setups (`claude/server-setups-*`)
 
-- [x] `--journal`: read and follow the systemd journal ([ADR-0023](docs/adr/0023-reading-the-systemd-journal.md)). *Check: hostile entries, restarts and unreadable journals against a stand-in; `scripts/journal-check.js` against a real journal in CI.*
+- [x] `--journal`: read and follow the systemd journal ([ADR-0023](adr/0023-reading-the-systemd-journal.md)). *Check: hostile entries, restarts and unreadable journals against a stand-in; `scripts/journal-check.js` against a real journal in CI.*
 - [x] Several files in one run. *Check: the sample log split in three, in any order, gives the incidents of the whole; unreadable and repeated files are errors.*
-- [x] Database limits by age and size ([ADR-0024](docs/adr/0024-limits-on-the-database.md)). *Check: 60 MB written with a 10 MB limit stays under 15 MB; open incidents and a run in use are kept; browser review of the notice.*
+- [x] Database limits by age and size ([ADR-0024](adr/0024-limits-on-the-database.md)). *Check: 60 MB written with a 10 MB limit stays under 15 MB; open incidents and a run in use are kept; browser review of the notice.*
 - [x] Live data is committed when caught up. *Check: a second connection sees it while running, before the state is saved.*
 
 ## New SSH keys (`claude/admiring-clarke-p0cqnu`)
 
-- [x] `new-key` rule: keys new for a user, high after a break-in to the account ([ADR-0026](docs/adr/0026-new-ssh-keys.md)). *Check: positive tests and lookalikes; caps and restarts; 16 planted bugs caught.*
+- [x] `new-key` rule: keys new for a user, high after a break-in to the account ([ADR-0026](adr/0026-new-ssh-keys.md)). *Check: positive tests and lookalikes; caps and restarts; 16 planted bugs caught.*
 - [x] Planted keys and harmless new keys in the labelled corpus. *Check: `npm run eval`; 17 of 20 found, the same 129 of the other attacks alerted on.*
 
 ## Sudo abuse (`claude/sudo-abuse-*`)
 
 - [x] The parser reads the commands sudo refused. *Check: every reason, with lookalikes that must not match.*
-- [x] `sudo-abuse` rule: wrong passwords, refused and risky commands, worse after a suspicious login ([ADR-0027](docs/adr/0027-sudo-abuse.md)). *Check: positive tests and lookalikes; caps; 92% of mutants caught in the new files; browser review of its findings.*
+- [x] `sudo-abuse` rule: wrong passwords, refused and risky commands, worse after a suspicious login ([ADR-0027](adr/0027-sudo-abuse.md)). *Check: positive tests and lookalikes; caps; 92% of mutants caught in the new files; browser review of its findings.*
 - [x] Sudo attacks and harmless sudo use in the labelled corpus. *Check: `npm run eval`; 46 of 51 found, the attacks measured before still alerted on.*
 - [x] A lab scenario with a real sudo. *Check: `lab-e2e` in CI.*
 - [x] Record that scenario in the committed fixture. *Check: the log `lab-e2e` recorded on `main` matches every label; `inFixture` removed.*
@@ -140,21 +140,21 @@ having looked, or having missed the attack.
 ## More account changes (`claude/account-changes-*`)
 
 - [x] The parser reads deleted users, and changed passwords, UIDs and shells. *Check: every message, with lookalikes; wording compared in shadow 4.5, 4.13, 4.17 and 4.20.*
-- [x] `account-change` reports them ([ADR-0028](docs/adr/0028-more-account-changes.md)). *Check: tests of each severity, own changes, and break-ins found before and after; the original behaviour still equals the frozen rules; browser review of the findings.*
+- [x] `account-change` reports them ([ADR-0028](adr/0028-more-account-changes.md)). *Check: tests of each severity, own changes, and break-ins found before and after; the original behaviour still equals the frozen rules; browser review of the findings.*
 - [x] Account attacks and admin work in the labelled corpus. *Check: `npm run eval`; 29 of 38 found, the other 9 low by design or wiped from the log.*
 - [x] A lab scenario with the real tools. *Check: `lab-e2e` in CI.*
 - [x] Record that scenario in the committed fixture, with the sudo one. *Check: the same `lab-e2e` log.*
 
 ## Slow guessing (`claude/slow-attacks-*`)
 
-- [x] `slow-guessing` rule: one source or one account over a day, low unless aimed at accounts in use, high after a login ([ADR-0029](docs/adr/0029-slow-guessing.md)). *Check: positive tests and lookalikes; caps; 94% of mutants caught in the new file; browser review of its findings.*
+- [x] `slow-guessing` rule: one source or one account over a day, low unless aimed at accounts in use, high after a login ([ADR-0029](adr/0029-slow-guessing.md)). *Check: positive tests and lookalikes; caps; 94% of mutants caught in the new file; browser review of its findings.*
 - [x] Slow attacks, and old passwords and returning scanners, in the labelled corpus. *Check: `npm run eval`; 259 instead of 229 attacks alerted on, 33 instead of 28 false alerts, none of the earlier ones lost.*
 
 ## A page per address (`claude/attacker-page-*`)
 
-- [x] `/source?ip=…`: everything a run holds about one address, linked from incidents and the search ([ADR-0030](docs/adr/0030-a-page-per-address.md)). *Check: tests of the counts, caps, IPv6, removed lines and hostile addresses; browser review on desktop and mobile in both themes; 2 ms for a small address and 1 s for one with 500,000 attempts.*
+- [x] `/source?ip=…`: everything a run holds about one address, linked from incidents and the search ([ADR-0030](adr/0030-a-page-per-address.md)). *Check: tests of the counts, caps, IPv6, removed lines and hostile addresses; browser review on desktop and mobile in both themes; 2 ms for a small address and 1 s for one with 500,000 attempts.*
 
 ## Deferred
 
 - [ ] Dashboard sorting, pagination past the caps, exports, run comparison, a manual theme switch. *Check: each its own tested change.*
-- [x] Dashboard time filter (SPEC M5: "filters by … time"). Landed with the carbon redesign: a brush and validated from/to fields ([ADR-0018](docs/adr/0018-dashboard-interactions.md)). *Check: a from/to filter on the incident list, with tests for bounds and bad input.*
+- [x] Dashboard time filter (SPEC M5: "filters by … time"). Landed with the carbon redesign: a brush and validated from/to fields ([ADR-0018](adr/0018-dashboard-interactions.md)). *Check: a from/to filter on the incident list, with tests for bounds and bad input.*

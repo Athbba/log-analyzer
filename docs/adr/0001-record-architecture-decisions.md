@@ -19,4 +19,4 @@ consequences. Superseded ADRs are kept and marked, not deleted.
 ## Consequences
 
 - A decision is reviewable in the pull request that introduces it.
-- ADRs stay short; detail belongs in code comments, SPEC.md or docs.
+- ADRs stay short; detail belongs in code comments, [SPEC.md](../SPEC.md) or docs.

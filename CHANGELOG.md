@@ -3,7 +3,7 @@
 All notable changes, by milestone. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/). Each milestone links to its pull
-request; [SPEC.md](SPEC.md) has the acceptance criteria and
+request; [SPEC.md](docs/SPEC.md) has the acceptance criteria and
 [docs/adr/](docs/adr/) the decisions behind them.
 
 ## [1.1.0] - 2026-12-25

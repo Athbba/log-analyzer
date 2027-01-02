@@ -22,7 +22,7 @@ would leave the default in place and the operator believing otherwise.
 - **Durations always carry a unit** (`"90s"`, `"10m"`, `"1h"`, `"7d"`), so
   seconds and milliseconds can't be confused.
 - Precedence: defaults < config file < command-line flags. Existing flags keep
-  their meaning (the compatibility contract in SPEC.md).
+  their meaning (the compatibility contract in [SPEC.md](../SPEC.md)).
 - `--print-config` prints the effective settings in the file's format;
   `log-analyzer.config.example.json` is generated that way, and a test checks the
   round trip.
