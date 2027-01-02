@@ -23,6 +23,9 @@ coverage/
 .env.*
 !.env.example
 
+# Personal Claude Code instructions
+CLAUDE.local.md
+
 # OS and editor files
 .DS_Store
 Thumbs.db
