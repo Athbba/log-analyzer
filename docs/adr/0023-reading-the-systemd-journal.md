@@ -26,7 +26,7 @@ own, or `journalctl`.
   same for both. Times are the server's own, with their UTC offset.
 - **sshd and account-tool messages count only if root sent them.** Any local user
   can write "Accepted password for root" under the name `sshd`, and in `auth.log`
-  that can't be told from the real one (see SPEC.md). journald records the
+  that can't be told from the real one (see [SPEC.md](../SPEC.md)). journald records the
   sender's user ID itself. A forged line is kept, as `sshd(uid=1000)`, which no
   rule reads. sudo logs as the user who called it, so its messages are trusted
   as much as in `auth.log`.

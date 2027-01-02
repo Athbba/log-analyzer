@@ -2,7 +2,7 @@
 
 This document says what the analyzer is for, what it deliberately is not, and
 how each milestone is judged finished. [PLAN.md](PLAN.md) breaks the work into
-tasks; [docs/adr/](docs/adr/) records the decisions behind it.
+tasks; [docs/adr/](adr/) records the decisions behind it.
 
 ## Purpose
 
@@ -73,7 +73,7 @@ ATT&CK techniques, and stored so they can be browsed later.
 
 ## Target architecture
 
-**Functional core, imperative shell.** ([ADR-0002](docs/adr/0002-functional-core-imperative-shell.md))
+**Functional core, imperative shell.** ([ADR-0002](adr/0002-functional-core-imperative-shell.md))
 
 ```text
             shell (I/O)                         core (pure, no I/O, no dependencies)

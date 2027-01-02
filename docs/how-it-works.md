@@ -243,7 +243,7 @@ npm run mutation    # mutation tests, about 20 minutes (npm ci --prefix tools/mu
 - **Semgrep:** [`tools/semgrep/rules.yml`](../tools/semgrep/rules.yml) forbids what must never happen here, such as values in SQL text or a program started outside `src/io/journal.js`. Install it with `pip install --require-hashes -r tools/semgrep/requirements.txt`.
 - **CI:** every pull request runs lint, type check, tests on Node 22 and 24, the evaluation, the Docker lab, the dashboard in Chrome, a real systemd journal, Semgrep, CodeQL and the benchmark ([ADR-0025](adr/0025-quality-checks.md)). `main` only accepts pull requests whose checks pass.
 
-The plan and the reasoning behind it live in [SPEC.md](../SPEC.md) (goals, non-goals, acceptance criteria), [PLAN.md](../PLAN.md) (tasks and how each is verified) and [docs/adr/](adr/) (architecture decision records).
+The plan and the reasoning behind it live in [SPEC.md](SPEC.md) (goals, non-goals, acceptance criteria), [PLAN.md](PLAN.md) (tasks and how each is verified) and [docs/adr/](adr/) (architecture decision records).
 
 ## Project layout
 
