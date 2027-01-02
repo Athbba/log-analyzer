@@ -23,7 +23,7 @@ For live monitoring, `--follow` watches the file through log rotation, and `--jo
 
 ## What changed when I tested it
 
-The first version collected events before analyzing them. On a million synthetic lines, that used 363 MB of live heap by the end of the run. Processing one line at a time took about a second longer and finished at 47 MB. The [benchmark](docs/how-it-works.md) checks for at least 50,000 lines per second and at most 60 MB of live heap in CI.
+The first version collected events before analyzing them. On a million synthetic lines, that used 363 MB of live heap by the end of the run. Processing one line at a time took about a second longer and finished at 47 MB. The [benchmark](docs/how-it-works.md) checks for at least 50,000 lines a second and at most 60 MB of memory in use (live heap after garbage collection).
 
 On [40 synthetic datasets](docs/evaluation.md), the single-source brute-force rule reached 93% precision and 89% recall. Five genuine typos can still trigger an alert. Attacks split across multiple addresses were harder to catch. The [detection notes](docs/detections.md) explain all 11 rules, their thresholds and the MITRE ATT&CK mappings.
 
