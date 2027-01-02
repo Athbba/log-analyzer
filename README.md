@@ -29,6 +29,6 @@ On [40 synthetic datasets](docs/evaluation.md), the single-source brute-force ru
 
 I used synthetic logs and a local OpenSSH lab for testing. I haven't evaluated the tool on production traffic.
 
-[Design decisions](docs/adr/) · [Changelog](CHANGELOG.md)
+[Design decisions](docs/adr/) · [Changelog](CHANGELOG.md) · [Contributing](docs/CONTRIBUTING.md)
 
 I chose the detection requirements and reviewed the results. Claude Code wrote much of the implementation.
